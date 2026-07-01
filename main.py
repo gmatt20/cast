@@ -143,8 +143,11 @@ def remove(name: str):
         console.print(f"[green]Removed template '[bold]{name}[/bold]'.[/green]")
 
 
-def run_interactive():
-    """Interactive menu that loops until the user chooses to exit."""
+BACK = "__back__"
+
+
+def draw_header():
+    console.clear()
     console.print(
         Panel(
             Text("Project CLI", style="bold white", justify="center"),
@@ -154,59 +157,104 @@ def run_interactive():
         )
     )
 
+
+def run_template_management():
+    """Submenu for managing templates."""
     while True:
+        draw_header()
         templates = get_templates()
 
         action = questionary.select(
-            "What would you like to do?",
+            "Template Management",
             choices=[
-                questionary.Choice("Create project from template", value="init"),
-                questionary.Choice("List templates", value="list"),
-                questionary.Choice("Add a new template", value="add"),
-                questionary.Choice("Remove a template", value="remove"),
-                questionary.Choice("Exit", value="exit"),
+                questionary.Choice("  Add a new template", value="add"),
+                questionary.Choice("  List templates", value="list"),
+                questionary.Choice("  Remove a template", value="remove"),
+                questionary.Choice("← Back", value=BACK),
             ],
         ).ask()
 
-        if action == "exit" or action is None:
-            console.print("[dim]Bye![/dim]")
+        if not action or action == BACK:
             break
 
         console.print()
 
         if action == "list":
             list()
-
-        elif action == "init":
-            if not templates:
-                console.print("[yellow]No templates available.[/yellow] Add one first.")
-            else:
-                template_choice = questionary.select(
-                    "Select a template:", choices=templates
-                ).ask()
-                if template_choice:
-                    name = questionary.text("Project name:").ask()
-                    if name:
-                        init(name, template_choice)
+            console.input("\n[dim]Press Enter to continue...[/dim]")
 
         elif action == "add":
-            template_name = questionary.text("Template name:").ask()
-            if template_name:
-                source = questionary.path("Source directory path:").ask()
-                if source:
-                    add(template_name, source)
+            template_name = questionary.text("Template name: (Ctrl+C to go back)").ask()
+            if not template_name:
+                continue
+
+            source = questionary.path("Source directory path: (Ctrl+C to go back)").ask()
+            if not source:
+                continue
+
+            add(template_name, source)
+            console.input("\n[dim]Press Enter to continue...[/dim]")
 
         elif action == "remove":
             if not templates:
                 console.print("[yellow]No templates to remove.[/yellow]")
+                console.input("\n[dim]Press Enter to continue...[/dim]")
             else:
                 template_to_remove = questionary.select(
-                    "Select template to remove:", choices=templates
+                    "Select template to remove:",
+                    choices=templates + [questionary.Choice("← Back", value=BACK)],
                 ).ask()
-                if template_to_remove:
-                    remove(template_to_remove)
+                if not template_to_remove or template_to_remove == BACK:
+                    continue
+
+                remove(template_to_remove)
+                console.input("\n[dim]Press Enter to continue...[/dim]")
+
+
+def run_interactive():
+    """Main menu."""
+    while True:
+        draw_header()
+        templates = get_templates()
+
+        action = questionary.select(
+            "What would you like to do?",
+            choices=[
+                questionary.Choice("  Create project from template", value="init"),
+                questionary.Choice("  Template management", value="manage"),
+                questionary.Choice("  Exit", value="exit"),
+            ],
+        ).ask()
+
+        if action == "exit" or action is None:
+            console.clear()
+            console.print("[dim]Bye![/dim]")
+            break
+
+        if action == "manage":
+            run_template_management()
+            continue
 
         console.print()
+
+        if action == "init":
+            if not templates:
+                console.print("[yellow]No templates available.[/yellow] Add one via Template Management.")
+                console.input("\n[dim]Press Enter to continue...[/dim]")
+            else:
+                template_choice = questionary.select(
+                    "Select a template:",
+                    choices=templates + [questionary.Choice("← Back", value=BACK)],
+                ).ask()
+                if not template_choice or template_choice == BACK:
+                    continue
+
+                name = questionary.text("Project name: (Ctrl+C to go back)").ask()
+                if not name:
+                    continue
+
+                init(name, template_choice)
+                console.input("\n[dim]Press Enter to continue...[/dim]")
 
 
 if __name__ == "__main__":
