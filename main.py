@@ -3,6 +3,7 @@ import shutil
 import sys
 import subprocess
 import tempfile
+import json
 from pathlib import Path
 from jinja2 import Template
 import questionary
@@ -16,6 +17,24 @@ app = typer.Typer()
 console = Console()
 
 TEMPLATES_DIR = Path.home() / ".project_templates"
+CONFIG_FILE = TEMPLATES_DIR / "config.json"
+
+# Editors that run inside the terminal and must block until closed
+TERMINAL_EDITORS = {"nvim", "vim", "vi", "nano", "emacs", "hx", "micro", "helix"}
+
+KNOWN_EDITORS = [
+    questionary.Choice("VS Code",       value="code"),
+    questionary.Choice("Cursor",        value="cursor"),
+    questionary.Choice("Neovim",        value="nvim"),
+    questionary.Choice("Vim",           value="vim"),
+    questionary.Choice("Zed",           value="zed"),
+    questionary.Choice("Sublime Text",  value="subl"),
+    questionary.Choice("WebStorm",      value="webstorm"),
+    questionary.Choice("PyCharm",       value="pycharm"),
+    questionary.Choice("Emacs",         value="emacs"),
+    questionary.Choice("Custom…",       value="__custom__"),
+    questionary.Choice("← Back",        value="__back__"),
+]
 
 IGNORE_PATTERNS = shutil.ignore_patterns(
     "node_modules", ".venv", ".git", "__pycache__", "*.pyc", ".DS_Store"
@@ -40,6 +59,60 @@ def ensure_templates_dir():
 def get_templates() -> list[str]:
     ensure_templates_dir()
     return [d.name for d in TEMPLATES_DIR.iterdir() if d.is_dir()]
+
+
+def load_config() -> dict:
+    if CONFIG_FILE.exists():
+        try:
+            return json.loads(CONFIG_FILE.read_text())
+        except Exception:
+            return {}
+    return {}
+
+
+def save_config(config: dict):
+    ensure_templates_dir()
+    CONFIG_FILE.write_text(json.dumps(config, indent=2))
+
+
+def pick_editor_interactive() -> str | None:
+    """Prompt the user to pick an editor. Returns the command string or None."""
+    choice = questionary.select("Choose your editor:", choices=KNOWN_EDITORS).ask()
+    if not choice or choice == "__back__":
+        return None
+    if choice == "__custom__":
+        custom = questionary.text("Enter the editor command (e.g. hx, nano, subl):").ask()
+        return custom.strip() if custom else None
+    return choice
+
+
+def open_in_editor(project_dir: Path):
+    """Offer to open the project in the configured editor."""
+    config = load_config()
+    editor = config.get("editor")
+
+    if editor:
+        if not questionary.confirm(f"Open in {editor}?", default=True).ask():
+            return
+    else:
+        if not questionary.confirm("Open in an editor?", default=True).ask():
+            return
+        editor = pick_editor_interactive()
+        if not editor:
+            return
+        config["editor"] = editor
+        save_config(config)
+        console.print(f"[dim]Editor saved as '[bold]{editor}[/bold]' — you can change it in Preferences.[/dim]")
+
+    try:
+        if editor in TERMINAL_EDITORS:
+            # Terminal editors take over stdin/stdout — block until the user exits
+            subprocess.run([editor, str(project_dir)])
+        else:
+            # GUI editors open in their own window — don't block
+            subprocess.Popen([editor, str(project_dir)])
+    except FileNotFoundError:
+        console.print(f"[red]Could not launch '[bold]{editor}[/bold]'. Is it installed and on your PATH?[/red]")
 
 
 def run_post_init(target_dir: Path):
@@ -302,6 +375,33 @@ def run_template_management():
                 console.input("\n[dim]Press Enter to continue...[/dim]")
 
 
+def run_preferences():
+    """Preferences submenu."""
+    while True:
+        draw_header()
+        config = load_config()
+        current = config.get("editor", "[dim]not set[/dim]")
+
+        action = questionary.select(
+            f"Preferences  (editor: {current})",
+            choices=[
+                questionary.Choice("  Set editor", value="editor"),
+                questionary.Choice("← Back", value=BACK),
+            ],
+        ).ask()
+
+        if not action or action == BACK:
+            break
+
+        if action == "editor":
+            editor = pick_editor_interactive()
+            if editor:
+                config["editor"] = editor
+                save_config(config)
+                console.print(f"[green]Editor set to '[bold]{editor}[/bold]'.[/green]")
+                console.input("\n[dim]Press Enter to continue...[/dim]")
+
+
 def run_interactive():
     """Main menu."""
     while True:
@@ -313,6 +413,7 @@ def run_interactive():
             choices=[
                 questionary.Choice("  Create project from template", value="init"),
                 questionary.Choice("  Template management", value="manage"),
+                questionary.Choice("  Preferences", value="prefs"),
                 questionary.Choice("  Exit", value="exit"),
             ],
         ).ask()
@@ -324,6 +425,10 @@ def run_interactive():
 
         if action == "manage":
             run_template_management()
+            continue
+
+        if action == "prefs":
+            run_preferences()
             continue
 
         console.print()
@@ -345,7 +450,11 @@ def run_interactive():
                     continue
 
                 init(name, template_choice)
-                console.input("\n[dim]Press Enter to continue...[/dim]")
+                console.print()
+                config = load_config()
+                open_in_editor(Path.cwd() / name)
+                if config.get("editor") not in TERMINAL_EDITORS:
+                    console.input("\n[dim]Press Enter to continue...[/dim]")
 
 
 if __name__ == "__main__":
