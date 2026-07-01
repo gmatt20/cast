@@ -1,6 +1,8 @@
 import typer
 import shutil
 import sys
+import subprocess
+import tempfile
 from pathlib import Path
 from jinja2 import Template
 import questionary
@@ -15,6 +17,20 @@ console = Console()
 
 TEMPLATES_DIR = Path.home() / ".project_templates"
 
+IGNORE_PATTERNS = shutil.ignore_patterns(
+    "node_modules", ".venv", ".git", "__pycache__", "*.pyc", ".DS_Store"
+)
+
+# Maps a sentinel file to the install command to run in the project root
+POST_INIT_HOOKS = [
+    ("package.json",      ["npm", "install"]),
+    ("requirements.txt",  ["pip", "install", "-r", "requirements.txt"]),
+    ("pyproject.toml",    ["pip", "install", "-e", "."]),
+    ("go.mod",            ["go", "mod", "tidy"]),
+    ("Cargo.toml",        ["cargo", "build"]),
+    ("Gemfile",           ["bundle", "install"]),
+]
+
 
 def ensure_templates_dir():
     if not TEMPLATES_DIR.exists():
@@ -26,6 +42,30 @@ def get_templates() -> list[str]:
     return [d.name for d in TEMPLATES_DIR.iterdir() if d.is_dir()]
 
 
+def run_post_init(target_dir: Path):
+    """Run git init and any detected install commands in the new project."""
+    console.print()
+
+    with console.status("[bold green]Running git init...[/bold green]"):
+        result = subprocess.run(
+            ["git", "init"], cwd=target_dir, capture_output=True, text=True
+        )
+    if result.returncode == 0:
+        console.print("  [green]✓[/green] git init")
+    else:
+        console.print(f"  [yellow]⚠ git init failed:[/yellow] {result.stderr.strip()}")
+
+    for sentinel, cmd in POST_INIT_HOOKS:
+        if (target_dir / sentinel).exists():
+            label = " ".join(cmd)
+            with console.status(f"[bold green]Running {label}...[/bold green]"):
+                result = subprocess.run(cmd, cwd=target_dir, capture_output=True, text=True)
+            if result.returncode == 0:
+                console.print(f"  [green]✓[/green] {label}")
+            else:
+                console.print(f"  [yellow]⚠ {label} failed:[/yellow] {result.stderr.strip()}")
+
+
 @app.command()
 def init(name: str, template_name: str):
     """Initialize a new project from a managed template."""
@@ -34,9 +74,7 @@ def init(name: str, template_name: str):
     target_dir = Path.cwd() / name
 
     if not blueprint_dir.exists():
-        console.print(
-            f"[red]Error:[/red] Template '[bold]{template_name}[/bold]' not found."
-        )
+        console.print(f"[red]Error:[/red] Template '[bold]{template_name}[/bold]' not found.")
         raise typer.Exit(code=1)
 
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -68,6 +106,8 @@ def init(name: str, template_name: str):
                         shutil.copy2(blueprint_file, new_file_path)
                         console.print(f"  [yellow]raw copy[/yellow] {relative_path}")
 
+    run_post_init(target_dir)
+
     console.print(
         Panel(
             f"[bold green]Project '{name}' is ready![/bold green]\n[dim]{target_dir}[/dim]",
@@ -81,9 +121,7 @@ def list():
     """List all available templates."""
     templates = get_templates()
     if not templates:
-        console.print(
-            "[yellow]No templates found.[/yellow] Add one with [bold]add[/bold]."
-        )
+        console.print("[yellow]No templates found.[/yellow] Add one with [bold]add[/bold].")
         return
 
     table = Table(title="Available Templates", box=box.SIMPLE_HEAVY, show_lines=False)
@@ -100,9 +138,7 @@ def add(template_name: str, source: str):
     destination = TEMPLATES_DIR / template_name
 
     if not source_path.exists() or not source_path.is_dir():
-        console.print(
-            f"[red]Error:[/red] Source directory '[bold]{source}[/bold]' not found."
-        )
+        console.print(f"[red]Error:[/red] Source directory '[bold]{source}[/bold]' not found.")
         raise typer.Exit(code=1)
 
     if destination.exists():
@@ -114,13 +150,9 @@ def add(template_name: str, source: str):
 
     ensure_templates_dir()
 
-    ignore = shutil.ignore_patterns(
-        "node_modules", ".venv", ".git", "__pycache__", "*.pyc", ".DS_Store"
-    )
-
     try:
-        with console.status(f"[bold green]Copying template...[/bold green]"):
-            shutil.copytree(source_path, destination, ignore=ignore)
+        with console.status("[bold green]Copying template...[/bold green]"):
+            shutil.copytree(source_path, destination, ignore=IGNORE_PATTERNS)
     except Exception as e:
         if destination.exists():
             shutil.rmtree(destination)
@@ -128,6 +160,46 @@ def add(template_name: str, source: str):
         raise typer.Exit(code=1)
 
     console.print(f"[green]Template '[bold]{template_name}[/bold]' added.[/green]")
+
+
+def clone_from_git(template_name: str, url: str):
+    """Clone a Git repo and save it as a template."""
+    destination = TEMPLATES_DIR / template_name
+
+    if destination.exists():
+        console.print(
+            f"[red]Error:[/red] Template '[bold]{template_name}[/bold]' already exists. "
+            "Remove it first."
+        )
+        return False
+
+    ensure_templates_dir()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        clone_path = Path(tmp) / "repo"
+
+        with console.status(f"[bold green]Cloning {url}...[/bold green]"):
+            result = subprocess.run(
+                ["git", "clone", "--depth=1", url, str(clone_path)],
+                capture_output=True,
+                text=True,
+            )
+
+        if result.returncode != 0:
+            console.print(f"[red]Error:[/red] Git clone failed:\n{result.stderr.strip()}")
+            return False
+
+        try:
+            with console.status("[bold green]Saving template...[/bold green]"):
+                shutil.copytree(clone_path, destination, ignore=IGNORE_PATTERNS)
+        except Exception as e:
+            if destination.exists():
+                shutil.rmtree(destination)
+            console.print(f"[red]Error:[/red] {e}")
+            return False
+
+    console.print(f"[green]Template '[bold]{template_name}[/bold]' added from {url}[/green]")
+    return True
 
 
 @app.command()
@@ -188,11 +260,30 @@ def run_template_management():
             if not template_name:
                 continue
 
-            source = questionary.path("Source directory path: (Ctrl+C to go back)").ask()
-            if not source:
+            source_type = questionary.select(
+                "Add from:",
+                choices=[
+                    questionary.Choice("  Local directory", value="local"),
+                    questionary.Choice("  Git URL", value="git"),
+                    questionary.Choice("← Back", value=BACK),
+                ],
+            ).ask()
+
+            if not source_type or source_type == BACK:
                 continue
 
-            add(template_name, source)
+            if source_type == "local":
+                source = questionary.path("Source directory path: (Ctrl+C to go back)").ask()
+                if not source:
+                    continue
+                add(template_name, source)
+
+            elif source_type == "git":
+                url = questionary.text("Git URL: (Ctrl+C to go back)").ask()
+                if not url:
+                    continue
+                clone_from_git(template_name, url)
+
             console.input("\n[dim]Press Enter to continue...[/dim]")
 
         elif action == "remove":
