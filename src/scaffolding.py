@@ -8,6 +8,20 @@ from .constants import POST_INIT_HOOKS
 console = Console()
 
 
+def run_addons(target_dir: Path, addon_cmds: list[str]):
+    """Run selected add-on commands inside the project directory."""
+    if not addon_cmds:
+        return
+    console.print()
+    for cmd in addon_cmds:
+        console.rule(f"[bold blue]{cmd}[/bold blue]")
+        result = subprocess.run(cmd, cwd=target_dir, shell=True)
+        if result.returncode == 0:
+            console.print(f"  [green]✓[/green] {cmd}")
+        else:
+            console.print(f"  [red]✗ exited with code {result.returncode}[/red]")
+
+
 def run_post_init(target_dir: Path):
     """Run git init and any detected install commands in the new project."""
     console.print()

@@ -12,6 +12,18 @@ IGNORE_PATTERNS = shutil.ignore_patterns(
     "node_modules", ".venv", ".git", "__pycache__", "*.pyc", ".DS_Store"
 )
 
+# Built-in add-ons — official CLI setup commands run inside the new project
+BUILTIN_ADDONS: dict[str, dict[str, str]] = {
+    "tailwind": {"label": "Tailwind CSS",  "cmd": "npx tailwindcss@latest init"},
+    "supabase": {"label": "Supabase",      "cmd": "npx supabase init"},
+    "shadcn":   {"label": "shadcn/ui",     "cmd": "npx shadcn@latest init"},
+    "prisma":   {"label": "Prisma ORM",    "cmd": "npx prisma init"},
+    "drizzle":  {"label": "Drizzle ORM",   "cmd": "npx drizzle-kit generate"},
+    "eslint":   {"label": "ESLint",        "cmd": "npm init @eslint/config@latest"},
+    "husky":    {"label": "Husky",         "cmd": "npx husky init"},
+    "biome":    {"label": "Biome",         "cmd": "npx @biomejs/biome init"},
+}
+
 # Maps a sentinel file to the install command to run in the project root
 POST_INIT_HOOKS = [
     ("package.json", ["npm", "install"]),

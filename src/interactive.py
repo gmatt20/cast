@@ -8,8 +8,9 @@ from rich.text import Text
 
 from .commands import add, init, list, remove
 from .config import load_config, save_config
-from .constants import TERMINAL_EDITORS
+from .constants import BUILTIN_ADDONS, TERMINAL_EDITORS
 from .editor import open_in_editor, pick_editor_interactive
+from .scaffolding import run_addons
 from .templates import clone_from_git, get_templates
 
 console = Console()
@@ -103,6 +104,56 @@ def run_template_management():
                 console.input("\n[dim]Press Enter to continue...[/dim]")
 
 
+def _manage_custom_addons(config: dict):
+    """Add or remove user-defined custom add-ons."""
+    while True:
+        draw_header()
+        custom = config.get("custom_addons", {})
+
+        choices = [
+            questionary.Choice("  Add custom add-on", value="add"),
+        ]
+        if custom:
+            choices.append(questionary.Choice("  Remove custom add-on", value="remove"))
+        choices.append(questionary.Choice("← Back", value=BACK))
+
+        action = questionary.select("Custom Add-ons", choices=choices).ask()
+
+        if not action or action == BACK:
+            break
+
+        console.print()
+
+        if action == "add":
+            label = questionary.text("Add-on label (e.g. 'My Tool'): ").ask()
+            if not label:
+                continue
+            cmd = questionary.text("Command to run (e.g. 'npx my-tool init'): ").ask()
+            if not cmd:
+                continue
+            key = label.lower().replace(" ", "-")
+            custom[key] = {"label": label, "cmd": cmd.strip()}
+            config["custom_addons"] = custom
+            save_config(config)
+            console.print(f"[green]Add-on '[bold]{label}[/bold]' saved.[/green]")
+            console.input("\n[dim]Press Enter to continue...[/dim]")
+
+        elif action == "remove":
+            keys = list(custom.keys())
+            to_remove = questionary.select(
+                "Remove which add-on?",
+                choices=[questionary.Choice(custom[k]["label"], value=k) for k in keys]
+                + [questionary.Choice("← Back", value=BACK)],
+            ).ask()
+            if not to_remove or to_remove == BACK:
+                continue
+            removed_label = custom.pop(to_remove)["label"]
+            config["custom_addons"] = custom
+            save_config(config)
+            console.print(f"[green]Removed '[bold]{removed_label}[/bold]'.[/green]")
+            console.input("\n[dim]Press Enter to continue...[/dim]")
+
+
 def run_preferences():
     """Preferences submenu."""
     while True:
@@ -114,6 +165,7 @@ def run_preferences():
             f"Preferences  (editor: {current})",
             choices=[
                 questionary.Choice("  Set editor", value="editor"),
+                questionary.Choice("  Manage custom add-ons", value="addons"),
                 questionary.Choice("← Back", value=BACK),
             ],
         ).ask()
@@ -128,6 +180,9 @@ def run_preferences():
                 save_config(config)
                 console.print(f"[green]Editor set to '[bold]{editor}[/bold]'.[/green]")
                 console.input("\n[dim]Press Enter to continue...[/dim]")
+
+        elif action == "addons":
+            _manage_custom_addons(config)
 
 
 def run_interactive():
@@ -179,9 +234,33 @@ def run_interactive():
                 if not name:
                     continue
 
-                init(name, template_choice)
-                console.print()
                 config = load_config()
+                custom = config.get("custom_addons", {})
+
+                all_addon_choices = [
+                    questionary.Choice(info["label"], value=info["cmd"])
+                    for info in BUILTIN_ADDONS.values()
+                ] + [
+                    questionary.Choice(info["label"], value=info["cmd"])
+                    for info in custom.values()
+                ]
+
+                selected_cmds: list[str] = []
+                if all_addon_choices:
+                    console.print(
+                        "\n[bold]Select add-ons[/bold]  "
+                        "[dim]SPACE[/dim] [bold white]=toggle[/bold white]   "
+                        "[dim]ENTER[/dim] [bold white]=confirm[/bold white]\n"
+                    )
+                    selected_cmds = questionary.checkbox(
+                        "Add-ons:",
+                        choices=all_addon_choices,
+                    ).ask() or []
+                    console.print()
+
+                init(name, template_choice)
+                run_addons(Path.cwd() / name, selected_cmds)
+                console.print()
                 open_in_editor(Path.cwd() / name)
                 if config.get("editor") not in TERMINAL_EDITORS:
                     console.input("\n[dim]Press Enter to continue...[/dim]")
