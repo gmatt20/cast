@@ -4,6 +4,9 @@ from pathlib import Path
 TEMPLATES_DIR = Path.home() / ".project_templates"
 CONFIG_FILE = TEMPLATES_DIR / "config.json"
 
+# Optional per-template manifest, read at scaffold time and never copied out
+MANIFEST_FILE = "ol.json"
+
 # Editors that run inside the terminal and must block until closed
 TERMINAL_EDITORS = {"nvim", "vim", "vi", "nano", "emacs", "hx", "micro", "helix"}
 

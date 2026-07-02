@@ -6,11 +6,12 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
-from .commands import add, init, list_templates, remove
+from .commands import add, list_templates, remove
 from .config import load_config, save_config
-from .constants import BUILTIN_ADDONS, TERMINAL_EDITORS
+from .constants import BUILTIN_ADDONS, TEMPLATES_DIR, TERMINAL_EDITORS
 from .editor import open_in_editor, pick_editor_interactive
-from .scaffolding import run_addons
+from .manifest import load_manifest, prompt_variables
+from .scaffolding import run_addons, scaffold_project
 from .templates import clone_from_git, get_templates
 
 console = Console()
@@ -232,9 +233,17 @@ def run_interactive():
                 )
                 console.input("\n[dim]Press Enter to continue...[/dim]")
             else:
+                template_choices = []
+                for t in templates:
+                    desc = load_manifest(TEMPLATES_DIR / t)["description"]
+                    template_choices.append(
+                        questionary.Choice(f"{t} — {desc}" if desc else t, value=t)
+                    )
+
                 template_choice = questionary.select(
                     "Select a template:",
-                    choices=templates + [questionary.Choice("← Back", value=BACK)],
+                    choices=template_choices
+                    + [questionary.Choice("← Back", value=BACK)],
                 ).ask()
                 if not template_choice or template_choice == BACK:
                     continue
@@ -243,12 +252,25 @@ def run_interactive():
                 if not name:
                     continue
 
+                manifest = load_manifest(TEMPLATES_DIR / template_choice)
+                variables = prompt_variables(manifest)
+
                 config = load_config()
                 custom = config.get("custom_addons", {})
 
+                supported = manifest["supported_addons"]
+                builtins = (
+                    BUILTIN_ADDONS
+                    if supported is None
+                    else {k: v for k, v in BUILTIN_ADDONS.items() if k in supported}
+                )
+                recommended = set(manifest["recommended_addons"])
+
                 all_addon_choices = [
-                    questionary.Choice(info["label"], value=info["cmd"])
-                    for info in BUILTIN_ADDONS.values()
+                    questionary.Choice(
+                        info["label"], value=info["cmd"], checked=key in recommended
+                    )
+                    for key, info in builtins.items()
                 ] + [
                     questionary.Choice(info["label"], value=info["cmd"])
                     for info in custom.values()
@@ -267,7 +289,9 @@ def run_interactive():
                     ).ask() or []
                     console.print()
 
-                init(name, template_choice)
+                if scaffold_project(name, template_choice, variables, manifest) is None:
+                    console.input("\n[dim]Press Enter to continue...[/dim]")
+                    continue
                 run_addons(Path.cwd() / name, selected_cmds)
                 console.print()
                 open_in_editor(Path.cwd() / name)

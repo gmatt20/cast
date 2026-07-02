@@ -1,11 +1,84 @@
+import shutil
 import subprocess
 from pathlib import Path
 
+from jinja2 import Template
+from rich import box
 from rich.console import Console
+from rich.panel import Panel
 
-from .constants import POST_INIT_HOOKS
+from .constants import MANIFEST_FILE, POST_INIT_HOOKS, TEMPLATES_DIR
+from .manifest import load_manifest
+from .templates import ensure_templates_dir
 
 console = Console()
+
+# Extensions that are copied verbatim instead of rendered through Jinja
+CONFIG_EXTENSIONS = {".json", ".mjs", ".ts", ".js", ".css"}
+
+
+def scaffold_project(
+    name: str,
+    template_name: str,
+    variables: dict | None = None,
+    manifest: dict | None = None,
+) -> Path | None:
+    """Copy and render a template into ./name, then run post-init.
+
+    Returns the project directory, or None if the template doesn't exist.
+    """
+    ensure_templates_dir()
+    blueprint_dir = TEMPLATES_DIR / template_name
+    target_dir = Path.cwd() / name
+
+    if not blueprint_dir.exists():
+        console.print(
+            f"[red]Error:[/red] Template '[bold]{template_name}[/bold]' not found."
+        )
+        return None
+
+    if manifest is None:
+        manifest = load_manifest(blueprint_dir)
+    context = {"project_name": name, **(variables or {})}
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    with console.status(f"[bold green]Scaffolding '{name}'...[/bold green]"):
+        for blueprint_file in blueprint_dir.rglob("*"):
+            relative_path = blueprint_file.relative_to(blueprint_dir)
+            if any(part.startswith(".") for part in relative_path.parts):
+                continue
+            if "node_modules" in relative_path.parts:
+                continue
+            if str(relative_path) == MANIFEST_FILE:
+                continue
+
+            if blueprint_file.is_file():
+                new_file_path = target_dir / relative_path
+                new_file_path.parent.mkdir(parents=True, exist_ok=True)
+
+                if relative_path.suffix in CONFIG_EXTENSIONS:
+                    shutil.copy2(blueprint_file, new_file_path)
+                    console.print(f"  [dim]copied[/dim]  {relative_path}")
+                else:
+                    try:
+                        content = blueprint_file.read_text(encoding="utf-8")
+                        rendered = Template(content).render(**context)
+                        new_file_path.write_text(rendered, encoding="utf-8")
+                        console.print(f"  [cyan]rendered[/cyan] {relative_path}")
+                    except Exception:
+                        shutil.copy2(blueprint_file, new_file_path)
+                        console.print(f"  [yellow]raw copy[/yellow] {relative_path}")
+
+    run_post_init(target_dir, manifest["post_init"])
+
+    body = f"[bold green]Project '{name}' is ready![/bold green]\n[dim]{target_dir}[/dim]"
+    if manifest["docs"]:
+        body += "\n\n[bold]Docs[/bold]\n" + "\n".join(
+            f"  [link={url}]{url}[/link]" for url in manifest["docs"]
+        )
+    console.print(Panel(body, box=box.ROUNDED))
+    return target_dir
 
 
 def _is_node_cmd(cmd: str) -> bool:
@@ -49,8 +122,12 @@ def run_addons(target_dir: Path, addon_cmds: list[str]):
             console.print(f"  [red]✗[/red] {cmd}")
 
 
-def run_post_init(target_dir: Path):
-    """Run git init and any detected install commands in the new project."""
+def run_post_init(target_dir: Path, commands: list[str] | None = None):
+    """Run git init, then the manifest's post_init commands if given,
+    otherwise any install commands detected via sentinel files.
+
+    An explicit empty list means the template opted out of installs.
+    """
     console.print()
 
     with console.status("[bold green]Running git init...[/bold green]"):
@@ -61,6 +138,20 @@ def run_post_init(target_dir: Path):
         console.print("  [green]✓[/green] git init")
     else:
         console.print(f"  [yellow]⚠ git init failed:[/yellow] {result.stderr.strip()}")
+
+    if commands is not None:
+        for cmd in commands:
+            with console.status(f"[bold green]Running {cmd}...[/bold green]"):
+                result = subprocess.run(
+                    cmd, cwd=target_dir, shell=True, capture_output=True, text=True
+                )
+            if result.returncode == 0:
+                console.print(f"  [green]✓[/green] {cmd}")
+            else:
+                console.print(
+                    f"  [yellow]⚠ {cmd} failed:[/yellow] {result.stderr.strip()}"
+                )
+        return
 
     for sentinel, cmd in POST_INIT_HOOKS:
         if (target_dir / sentinel).exists():
