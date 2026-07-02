@@ -6,7 +6,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
-from .commands import add, init, list, remove
+from .commands import add, init, list_templates, remove
 from .config import load_config, save_config
 from .constants import BUILTIN_ADDONS, TERMINAL_EDITORS
 from .editor import open_in_editor, pick_editor_interactive
@@ -52,7 +52,7 @@ def run_template_management():
         console.print()
 
         if action == "list":
-            list()
+            list_templates()
             console.input("\n[dim]Press Enter to continue...[/dim]")
 
         elif action == "add":
@@ -132,6 +132,13 @@ def _manage_custom_addons(config: dict):
             if not cmd:
                 continue
             key = label.lower().replace(" ", "-")
+            if key in custom:
+                overwrite = questionary.confirm(
+                    f"An add-on named '{custom[key]['label']}' already exists. Overwrite?",
+                    default=False,
+                ).ask()
+                if not overwrite:
+                    continue
             custom[key] = {"label": label, "cmd": cmd.strip()}
             config["custom_addons"] = custom
             save_config(config)
@@ -139,10 +146,12 @@ def _manage_custom_addons(config: dict):
             console.input("\n[dim]Press Enter to continue...[/dim]")
 
         elif action == "remove":
-            keys = list(custom.keys())
             to_remove = questionary.select(
                 "Remove which add-on?",
-                choices=[questionary.Choice(custom[k]["label"], value=k) for k in keys]
+                choices=[
+                    questionary.Choice(info["label"], value=k)
+                    for k, info in custom.items()
+                ]
                 + [questionary.Choice("← Back", value=BACK)],
             ).ask()
             if not to_remove or to_remove == BACK:

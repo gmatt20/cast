@@ -68,8 +68,8 @@ def init(name: str, template_name: str):
     )
 
 
-@app.command()
-def list():
+@app.command("list")
+def list_templates():
     """List all available templates."""
     templates = get_templates()
     if not templates:
