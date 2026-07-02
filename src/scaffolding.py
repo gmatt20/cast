@@ -1,6 +1,8 @@
-from rich.console import Console
 import subprocess
 from pathlib import Path
+
+from rich.console import Console
+
 from .constants import POST_INIT_HOOKS
 
 console = Console()

@@ -1,14 +1,16 @@
+from pathlib import Path
+
+import questionary
+from rich import box
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
-from rich import box
-import questionary
-from pathlib import Path
-from .constants import TERMINAL_EDITORS
-from .templates import get_templates, clone_from_git
-from .commands import init, add, remove, list
+
+from .commands import add, init, list, remove
 from .config import load_config, save_config
+from .constants import TERMINAL_EDITORS
 from .editor import open_in_editor, pick_editor_interactive
+from .templates import clone_from_git, get_templates
 
 console = Console()
 

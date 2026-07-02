@@ -1,14 +1,16 @@
+import shutil
+from pathlib import Path
+
 import typer
+from jinja2 import Template
 from rich import box
+from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
-from .templates import ensure_templates_dir, get_templates
-from .constants import TEMPLATES_DIR, IGNORE_PATTERNS
+
+from .constants import IGNORE_PATTERNS, TEMPLATES_DIR
 from .scaffolding import run_post_init
-from pathlib import Path
-import shutil
-from jinja2 import Template
-from rich.console import Console
+from .templates import ensure_templates_dir, get_templates
 
 console = Console()
 app = typer.Typer()

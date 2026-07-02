@@ -1,9 +1,11 @@
-import questionary
-from pathlib import Path
-from .config import save_config, load_config
-from .constants import TERMINAL_EDITORS
-from rich.console import Console
 import subprocess
+from pathlib import Path
+
+import questionary
+from rich.console import Console
+
+from .config import load_config, save_config
+from .constants import TERMINAL_EDITORS
 
 console = Console()
 

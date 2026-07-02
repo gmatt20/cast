@@ -1,6 +1,7 @@
+import json
+
 from .constants import CONFIG_FILE
 from .templates import ensure_templates_dir
-import json
 
 
 def load_config() -> dict:
