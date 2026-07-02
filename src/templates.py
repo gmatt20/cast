@@ -1,0 +1,62 @@
+from .constants import TEMPLATES_DIR, IGNORE_PATTERNS
+from rich.console import Console
+import shutil
+import subprocess
+from pathlib import Path
+import tempfile
+
+console = Console()
+
+
+def ensure_templates_dir():
+    if not TEMPLATES_DIR.exists():
+        TEMPLATES_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def get_templates() -> list[str]:
+    ensure_templates_dir()
+    return [d.name for d in TEMPLATES_DIR.iterdir() if d.is_dir()]
+
+
+def clone_from_git(template_name: str, url: str):
+    """Clone a Git repo and save it as a template."""
+    destination = TEMPLATES_DIR / template_name
+
+    if destination.exists():
+        console.print(
+            f"[red]Error:[/red] Template '[bold]{template_name}[/bold]' already exists. "
+            "Remove it first."
+        )
+        return False
+
+    ensure_templates_dir()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        clone_path = Path(tmp) / "repo"
+
+        with console.status(f"[bold green]Cloning {url}...[/bold green]"):
+            result = subprocess.run(
+                ["git", "clone", "--depth=1", url, str(clone_path)],
+                capture_output=True,
+                text=True,
+            )
+
+        if result.returncode != 0:
+            console.print(
+                f"[red]Error:[/red] Git clone failed:\n{result.stderr.strip()}"
+            )
+            return False
+
+        try:
+            with console.status("[bold green]Saving template...[/bold green]"):
+                shutil.copytree(clone_path, destination, ignore=IGNORE_PATTERNS)
+        except Exception as e:
+            if destination.exists():
+                shutil.rmtree(destination)
+            console.print(f"[red]Error:[/red] {e}")
+            return False
+
+    console.print(
+        f"[green]Template '[bold]{template_name}[/bold]' added from {url}[/green]"
+    )
+    return True

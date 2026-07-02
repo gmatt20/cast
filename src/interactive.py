@@ -1,0 +1,185 @@
+from rich.console import Console
+from rich.panel import Panel
+from rich.text import Text
+from rich import box
+import questionary
+from pathlib import Path
+from .constants import TERMINAL_EDITORS
+from .templates import get_templates, clone_from_git
+from .commands import init, add, remove, list
+from .config import load_config, save_config
+from .editor import open_in_editor, pick_editor_interactive
+
+console = Console()
+
+BACK = "__back__"
+
+
+def draw_header():
+    console.clear()
+    console.print(
+        Panel(
+            Text("Project CLI", style="bold white", justify="center"),
+            subtitle="[dim]Spin up projects in seconds[/dim]",
+            box=box.DOUBLE_EDGE,
+            style="bold blue",
+        )
+    )
+
+
+def run_template_management():
+    """Submenu for managing templates."""
+    while True:
+        draw_header()
+        templates = get_templates()
+
+        action = questionary.select(
+            "Template Management",
+            choices=[
+                questionary.Choice("  Add a new template", value="add"),
+                questionary.Choice("  List templates", value="list"),
+                questionary.Choice("  Remove a template", value="remove"),
+                questionary.Choice("← Back", value=BACK),
+            ],
+        ).ask()
+
+        if not action or action == BACK:
+            break
+
+        console.print()
+
+        if action == "list":
+            list()
+            console.input("\n[dim]Press Enter to continue...[/dim]")
+
+        elif action == "add":
+            template_name = questionary.text("Template name: (Ctrl+C to go back)").ask()
+            if not template_name:
+                continue
+
+            source_type = questionary.select(
+                "Add from:",
+                choices=[
+                    questionary.Choice("  Local directory", value="local"),
+                    questionary.Choice("  Git URL", value="git"),
+                    questionary.Choice("← Back", value=BACK),
+                ],
+            ).ask()
+
+            if not source_type or source_type == BACK:
+                continue
+
+            if source_type == "local":
+                source = questionary.path(
+                    "Source directory path: (Ctrl+C to go back)"
+                ).ask()
+                if not source:
+                    continue
+                add(template_name, source)
+
+            elif source_type == "git":
+                url = questionary.text("Git URL: (Ctrl+C to go back)").ask()
+                if not url:
+                    continue
+                clone_from_git(template_name, url)
+
+            console.input("\n[dim]Press Enter to continue...[/dim]")
+
+        elif action == "remove":
+            if not templates:
+                console.print("[yellow]No templates to remove.[/yellow]")
+                console.input("\n[dim]Press Enter to continue...[/dim]")
+            else:
+                template_to_remove = questionary.select(
+                    "Select template to remove:",
+                    choices=templates + [questionary.Choice("← Back", value=BACK)],
+                ).ask()
+                if not template_to_remove or template_to_remove == BACK:
+                    continue
+
+                remove(template_to_remove)
+                console.input("\n[dim]Press Enter to continue...[/dim]")
+
+
+def run_preferences():
+    """Preferences submenu."""
+    while True:
+        draw_header()
+        config = load_config()
+        current = config.get("editor", "[dim]not set[/dim]")
+
+        action = questionary.select(
+            f"Preferences  (editor: {current})",
+            choices=[
+                questionary.Choice("  Set editor", value="editor"),
+                questionary.Choice("← Back", value=BACK),
+            ],
+        ).ask()
+
+        if not action or action == BACK:
+            break
+
+        if action == "editor":
+            editor = pick_editor_interactive()
+            if editor:
+                config["editor"] = editor
+                save_config(config)
+                console.print(f"[green]Editor set to '[bold]{editor}[/bold]'.[/green]")
+                console.input("\n[dim]Press Enter to continue...[/dim]")
+
+
+def run_interactive():
+    """Main menu."""
+    while True:
+        draw_header()
+        templates = get_templates()
+
+        action = questionary.select(
+            "What would you like to do?",
+            choices=[
+                questionary.Choice("  Create project from template", value="init"),
+                questionary.Choice("  Template management", value="manage"),
+                questionary.Choice("  Preferences", value="prefs"),
+                questionary.Choice("  Exit", value="exit"),
+            ],
+        ).ask()
+
+        if action == "exit" or action is None:
+            console.clear()
+            console.print("[dim]Bye![/dim]")
+            break
+
+        if action == "manage":
+            run_template_management()
+            continue
+
+        if action == "prefs":
+            run_preferences()
+            continue
+
+        console.print()
+
+        if action == "init":
+            if not templates:
+                console.print(
+                    "[yellow]No templates available.[/yellow] Add one via Template Management."
+                )
+                console.input("\n[dim]Press Enter to continue...[/dim]")
+            else:
+                template_choice = questionary.select(
+                    "Select a template:",
+                    choices=templates + [questionary.Choice("← Back", value=BACK)],
+                ).ask()
+                if not template_choice or template_choice == BACK:
+                    continue
+
+                name = questionary.text("Project name: (Ctrl+C to go back)").ask()
+                if not name:
+                    continue
+
+                init(name, template_choice)
+                console.print()
+                config = load_config()
+                open_in_editor(Path.cwd() / name)
+                if config.get("editor") not in TERMINAL_EDITORS:
+                    console.input("\n[dim]Press Enter to continue...[/dim]")
