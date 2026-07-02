@@ -15,6 +15,7 @@ def ensure_templates_dir():
         TEMPLATES_DIR.mkdir(parents=True, exist_ok=True)
 
 
+# Returns a list of all available template names
 def get_templates() -> list[str]:
     ensure_templates_dir()
     return [d.name for d in TEMPLATES_DIR.iterdir() if d.is_dir()]
@@ -34,8 +35,10 @@ def clone_from_git(template_name: str, url: str):
     ensure_templates_dir()
 
     with tempfile.TemporaryDirectory() as tmp:
+        # Create temporary directory
         clone_path = Path(tmp) / "repo"
 
+        # Clone the repo into the temporary directory
         with console.status(f"[bold green]Cloning {url}...[/bold green]"):
             result = subprocess.run(
                 ["git", "clone", "--depth=1", url, str(clone_path)],
@@ -43,12 +46,14 @@ def clone_from_git(template_name: str, url: str):
                 text=True,
             )
 
+        # If cloning doesn't succeed, like in the case of network failures
         if result.returncode != 0:
             console.print(
                 f"[red]Error:[/red] Git clone failed:\n{result.stderr.strip()}"
             )
             return False
 
+        # Copy from the temporary directory and pastes it into destination
         try:
             with console.status("[bold green]Saving template...[/bold green]"):
                 shutil.copytree(clone_path, destination, ignore=IGNORE_PATTERNS)
