@@ -26,13 +26,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["ruff>=0.15"]
+dev = ["pytest>=8", "ruff>=0.15"]
 
 [project.scripts]
 ol = "ol.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ol"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [tool.ruff]
 src = ["src"]
