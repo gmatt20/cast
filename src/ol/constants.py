@@ -4,6 +4,9 @@ from pathlib import Path
 TEMPLATES_DIR = Path.home() / ".project_templates"
 CONFIG_FILE = TEMPLATES_DIR / "config.json"
 
+# Starter templates bundled inside the package, offered on first run
+STARTERS_DIR = Path(__file__).parent / "starters"
+
 # Optional per-template manifest, read at scaffold time and never copied out
 MANIFEST_FILE = "ol.json"
 

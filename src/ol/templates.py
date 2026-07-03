@@ -5,7 +5,7 @@ from pathlib import Path
 
 from rich.console import Console
 
-from .constants import IGNORE_PATTERNS, TEMPLATES_DIR
+from .constants import IGNORE_PATTERNS, STARTERS_DIR, TEMPLATES_DIR
 
 console = Console()
 
@@ -15,10 +15,33 @@ def ensure_templates_dir():
         TEMPLATES_DIR.mkdir(parents=True, exist_ok=True)
 
 
-# Returns a list of all available template names
+# Returns a sorted list of all available template names
 def get_templates() -> list[str]:
     ensure_templates_dir()
-    return [d.name for d in TEMPLATES_DIR.iterdir() if d.is_dir()]
+    return sorted(d.name for d in TEMPLATES_DIR.iterdir() if d.is_dir())
+
+
+def get_starters() -> list[str]:
+    """Names of the starter templates bundled inside the package."""
+    if not STARTERS_DIR.exists():
+        return []
+    return sorted(d.name for d in STARTERS_DIR.iterdir() if d.is_dir())
+
+
+def install_starters() -> list[str]:
+    """Copy bundled starters into the templates dir; returns the names installed.
+
+    Existing templates with the same name are left untouched.
+    """
+    ensure_templates_dir()
+    installed = []
+    for name in get_starters():
+        destination = TEMPLATES_DIR / name
+        if destination.exists():
+            continue
+        shutil.copytree(STARTERS_DIR / name, destination)
+        installed.append(name)
+    return installed
 
 
 def clone_from_git(template_name: str, url: str):

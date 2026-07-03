@@ -4,6 +4,7 @@ from pathlib import Path
 
 from jinja2 import Template
 from rich import box
+from rich.align import Align
 from rich.console import Console
 from rich.panel import Panel
 
@@ -77,7 +78,7 @@ def scaffold_project(
         body += "\n\n[bold]Docs[/bold]\n" + "\n".join(
             f"  [link={url}]{url}[/link]" for url in manifest["docs"]
         )
-    console.print(Panel(body, box=box.ROUNDED))
+    console.print(Align.center(Panel(body, box=box.ROUNDED, expand=False, padding=(0, 2))))
     return target_dir
 
 

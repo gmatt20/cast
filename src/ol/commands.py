@@ -2,15 +2,14 @@ import shutil
 from pathlib import Path
 
 import typer
-from jinja2 import Template
 from rich import box
 from rich.console import Console
-from rich.panel import Panel
 from rich.table import Table
 
 from .constants import IGNORE_PATTERNS, TEMPLATES_DIR
-from .scaffolding import run_post_init
-from .templates import ensure_templates_dir, get_templates
+from .manifest import load_manifest, prompt_variables
+from .scaffolding import scaffold_project
+from .templates import ensure_templates_dir, get_templates, install_starters
 
 console = Console()
 app = typer.Typer()
@@ -19,53 +18,16 @@ app = typer.Typer()
 @app.command()
 def init(name: str, template_name: str):
     """Initialize a new project from a managed template."""
-    ensure_templates_dir()
     blueprint_dir = TEMPLATES_DIR / template_name
-    target_dir = Path.cwd() / name
-
     if not blueprint_dir.exists():
         console.print(
             f"[red]Error:[/red] Template '[bold]{template_name}[/bold]' not found."
         )
         raise typer.Exit(code=1)
 
-    target_dir.mkdir(parents=True, exist_ok=True)
-
-    config_extensions = {".json", ".mjs", ".ts", ".js", ".css"}
-
-    with console.status(f"[bold green]Scaffolding '{name}'...[/bold green]"):
-        for blueprint_file in blueprint_dir.rglob("*"):
-            relative_path = blueprint_file.relative_to(blueprint_dir)
-            if any(part.startswith(".") for part in relative_path.parts):
-                continue
-            if "node_modules" in relative_path.parts:
-                continue
-
-            if blueprint_file.is_file():
-                new_file_path = target_dir / relative_path
-                new_file_path.parent.mkdir(parents=True, exist_ok=True)
-
-                if relative_path.suffix in config_extensions:
-                    shutil.copy2(blueprint_file, new_file_path)
-                    console.print(f"  [dim]copied[/dim]  {relative_path}")
-                else:
-                    try:
-                        content = blueprint_file.read_text(encoding="utf-8")
-                        rendered = Template(content).render(project_name=name)
-                        new_file_path.write_text(rendered, encoding="utf-8")
-                        console.print(f"  [cyan]rendered[/cyan] {relative_path}")
-                    except Exception:
-                        shutil.copy2(blueprint_file, new_file_path)
-                        console.print(f"  [yellow]raw copy[/yellow] {relative_path}")
-
-    run_post_init(target_dir)
-
-    console.print(
-        Panel(
-            f"[bold green]Project '{name}' is ready![/bold green]\n[dim]{target_dir}[/dim]",
-            box=box.ROUNDED,
-        )
-    )
+    manifest = load_manifest(blueprint_dir)
+    variables = prompt_variables(manifest)
+    scaffold_project(name, template_name, variables, manifest)
 
 
 @app.command("list")
@@ -80,8 +42,9 @@ def list_templates():
 
     table = Table(title="Available Templates", box=box.SIMPLE_HEAVY, show_lines=False)
     table.add_column("Template", style="bold cyan")
+    table.add_column("Description", style="dim")
     for t in templates:
-        table.add_row(t)
+        table.add_row(t, load_manifest(TEMPLATES_DIR / t)["description"])
     console.print(table)
 
 
@@ -124,6 +87,19 @@ def add(template_name: str, source: str):
         raise typer.Exit(code=1)
 
     console.print(f"[green]Template '[bold]{template_name}[/bold]' added.[/green]")
+
+
+@app.command()
+def starter():
+    """Install the bundled starter templates."""
+    installed = install_starters()
+    if not installed:
+        console.print("[yellow]Starter templates are already installed.[/yellow]")
+        return
+    for name in installed:
+        desc = load_manifest(TEMPLATES_DIR / name)["description"]
+        console.print(f"  [green]✓[/green] [bold]{name}[/bold] — {desc}")
+    console.print("\nTry: [bold]ol init myapp starter[/bold]")
 
 
 @app.command()

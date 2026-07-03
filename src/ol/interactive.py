@@ -2,6 +2,7 @@ from pathlib import Path
 
 import questionary
 from rich import box
+from rich.align import Align
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
@@ -12,21 +13,27 @@ from .constants import BUILTIN_ADDONS, TEMPLATES_DIR, TERMINAL_EDITORS
 from .editor import open_in_editor, pick_editor_interactive
 from .manifest import load_manifest, prompt_variables
 from .scaffolding import run_addons, scaffold_project
-from .templates import clone_from_git, get_templates
+from .templates import clone_from_git, get_templates, install_starters
 
 console = Console()
 
 BACK = "__back__"
 
+# One shared width so the header and panels line up when centered
+APP_WIDTH = 64
+
 
 def draw_header():
     console.clear()
     console.print(
-        Panel(
-            Text("Project CLI", style="bold white", justify="center"),
-            subtitle="[dim]Spin up projects in seconds[/dim]",
-            box=box.DOUBLE_EDGE,
-            style="bold blue",
+        Align.center(
+            Panel(
+                Text("ol — outline", style="bold white", justify="center"),
+                subtitle="[dim]Spin up projects in seconds[/dim]",
+                box=box.DOUBLE_EDGE,
+                style="bold blue",
+                width=APP_WIDTH,
+            )
         )
     )
 
@@ -195,11 +202,81 @@ def run_preferences():
             _manage_custom_addons(config)
 
 
+def _install_starters_verbose() -> None:
+    """Install bundled starters and show what arrived."""
+    for name in install_starters():
+        desc = load_manifest(TEMPLATES_DIR / name)["description"]
+        console.print(f"  [green]✓[/green] [bold]{name}[/bold] — {desc}")
+
+
+def run_onboarding() -> bool:
+    """First-run flow when no templates exist yet. Returns True if it handled setup."""
+    console.print(
+        Align.center(
+            Panel(
+                "Welcome! [bold]ol[/bold] stamps out new projects from [bold]templates[/bold] — "
+                f"ordinary folders saved in [dim]{TEMPLATES_DIR}[/dim].\n"
+                "You don't have any templates yet.",
+                title="[bold]First run[/bold]",
+                box=box.ROUNDED,
+                style="blue",
+                width=APP_WIDTH,
+            )
+        )
+    )
+
+    action = questionary.select(
+        "How would you like to start?",
+        choices=[
+            questionary.Choice(
+                "  Install the starter templates (recommended)", value="starters"
+            ),
+            questionary.Choice("  Add my own template", value="manage"),
+            questionary.Choice("  Skip for now", value="skip"),
+        ],
+    ).ask()
+
+    if action == "starters":
+        _install_starters_verbose()
+        console.print(
+            "\nNow pick [bold]Create project from template[/bold] and try one."
+        )
+        console.input("\n[dim]Press Enter to continue...[/dim]")
+        return True
+
+    if action == "manage":
+        run_template_management()
+        return True
+
+    return False
+
+
 def run_interactive():
     """Main menu."""
+    offered_onboarding = False
+    last_created: tuple[str, Path, list[str]] | None = None
     while True:
         draw_header()
+        if last_created:
+            # keep the docs links around — the screen clear would otherwise eat them
+            created_name, created_path, docs = last_created
+            console.print(
+                Align.center(
+                    f"[dim]Last project:[/dim] [bold]{created_name}[/bold]  [dim]{created_path}[/dim]"
+                )
+            )
+            if docs:
+                console.print(
+                    Align.center("[dim]docs:[/dim] " + "  ".join(docs))
+                )
+            console.print()
         templates = get_templates()
+
+        if not templates and not offered_onboarding:
+            offered_onboarding = True
+            if run_onboarding():
+                continue
+            draw_header()
 
         action = questionary.select(
             "What would you like to do?",
@@ -228,9 +305,14 @@ def run_interactive():
 
         if action == "init":
             if not templates:
-                console.print(
-                    "[yellow]No templates available.[/yellow] Add one via Template Management."
-                )
+                console.print("[yellow]No templates available.[/yellow]")
+                if questionary.confirm(
+                    "Install the bundled starter templates?", default=True
+                ).ask():
+                    _install_starters_verbose()
+                    console.print(
+                        "\n[dim]Pick 'Create project from template' again to use one.[/dim]"
+                    )
                 console.input("\n[dim]Press Enter to continue...[/dim]")
             else:
                 template_choices = []
@@ -292,6 +374,7 @@ def run_interactive():
                 if scaffold_project(name, template_choice, variables, manifest) is None:
                     console.input("\n[dim]Press Enter to continue...[/dim]")
                     continue
+                last_created = (name, Path.cwd() / name, manifest["docs"])
                 run_addons(Path.cwd() / name, selected_cmds)
                 console.print()
                 open_in_editor(Path.cwd() / name)

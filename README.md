@@ -23,7 +23,10 @@ ol init myapp nextjs      # scaffold 'myapp' from the 'nextjs' template
 ol add nextjs ~/code/my-starter   # save a local directory as a template
 ol list                   # list saved templates
 ol remove nextjs          # delete a template
+ol starter                # install the bundled starter templates
 ```
+
+New here? Just run `ol` — on first run it offers to install two starter templates: `starter`, a dependency-free mini site whose README explains how templating works, and `web`, a minimal Vite app. Scaffold one and you've seen the whole workflow.
 
 Templates live in `~/.project_templates`. When scaffolding, files are rendered with Jinja2 (`{{ project_name }}` is available), `git init` runs automatically, and dependency installs (`npm install`, `pip install`, `cargo build`, …) are detected and run for you.
 
