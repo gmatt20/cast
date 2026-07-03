@@ -2,7 +2,6 @@ from pathlib import Path
 
 import questionary
 from rich import box
-from rich.align import Align
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
@@ -206,16 +205,13 @@ def _install_starters_verbose() -> None:
 def run_onboarding() -> bool:
     """First-run flow when no templates exist yet. Returns True if it handled setup."""
     console.print(
-        Align.center(
-            Panel(
-                "Welcome! [bold]ol[/bold] stamps out new projects from [bold]templates[/bold] — "
-                f"ordinary folders saved in [dim]{TEMPLATES_DIR}[/dim].\n"
-                "You don't have any templates yet.",
-                title="[bold]First run[/bold]",
-                box=box.ROUNDED,
-                style="blue",
-                width=APP_WIDTH,
-            )
+        Panel(
+            "Welcome! [bold]ol[/bold] stamps out new projects from [bold]templates[/bold] — "
+            f"ordinary folders saved in [dim]{TEMPLATES_DIR}[/dim].\n"
+            "You don't have any templates yet.",
+            title="[bold]First run[/bold]",
+            box=box.ROUNDED,
+            style="blue",
         )
     )
 
@@ -255,14 +251,10 @@ def run_interactive():
             # keep the docs links around — the screen clear would otherwise eat them
             created_name, created_path, docs = last_created
             console.print(
-                Align.center(
-                    f"[dim]Last project:[/dim] [bold]{created_name}[/bold]  [dim]{created_path}[/dim]"
-                )
+                f"[dim]Last project:[/dim] [bold]{created_name}[/bold]  [dim]{created_path}[/dim]"
             )
             if docs:
-                console.print(
-                    Align.center("[dim]docs:[/dim] " + "  ".join(docs))
-                )
+                console.print("[dim]docs:[/dim] " + "  ".join(docs))
             console.print()
         templates = get_templates()
 
