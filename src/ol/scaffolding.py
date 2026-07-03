@@ -44,6 +44,10 @@ def scaffold_project(
 
     target_dir.mkdir(parents=True, exist_ok=True)
 
+    rendered_count = 0
+    copied_count = 0
+    raw_copies: list[str] = []
+
     with console.status(f"[bold green]Scaffolding '{name}'...[/bold green]"):
         for blueprint_file in blueprint_dir.rglob("*"):
             relative_path = blueprint_file.relative_to(blueprint_dir)
@@ -60,16 +64,27 @@ def scaffold_project(
 
                 if relative_path.suffix in CONFIG_EXTENSIONS:
                     shutil.copy2(blueprint_file, new_file_path)
-                    console.print(f"  [dim]copied[/dim]  {relative_path}")
+                    copied_count += 1
                 else:
                     try:
                         content = blueprint_file.read_text(encoding="utf-8")
                         rendered = Template(content).render(**context)
                         new_file_path.write_text(rendered, encoding="utf-8")
-                        console.print(f"  [cyan]rendered[/cyan] {relative_path}")
+                        rendered_count += 1
                     except Exception:
                         shutil.copy2(blueprint_file, new_file_path)
-                        console.print(f"  [yellow]raw copy[/yellow] {relative_path}")
+                        raw_copies.append(str(relative_path))
+
+    total = rendered_count + copied_count + len(raw_copies)
+    console.print(
+        f"  [green]✓[/green] {total} files "
+        f"[dim]({rendered_count} rendered, {copied_count + len(raw_copies)} copied)[/dim]"
+    )
+    # raw copies are the only per-file lines worth reading — they may need attention
+    for path in raw_copies:
+        console.print(
+            f"  [yellow]⚠ raw copy[/yellow] {path} [dim](couldn't render; copied unchanged)[/dim]"
+        )
 
     run_post_init(target_dir, manifest["post_init"])
 

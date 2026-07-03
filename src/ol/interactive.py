@@ -4,15 +4,15 @@ import questionary
 from rich import box
 from rich.console import Console
 from rich.panel import Panel
-from rich.text import Text
 
 from .commands import add, list_templates, remove
 from .config import load_config, save_config
-from .constants import BUILTIN_ADDONS, TEMPLATES_DIR, TERMINAL_EDITORS
+from .constants import BUILTIN_ADDONS, TEMPLATES_DIR
 from .editor import open_in_editor, pick_editor_interactive
 from .manifest import load_manifest, prompt_variables
 from .scaffolding import detect_present_addons, run_addons, scaffold_project
 from .templates import clone_from_git, get_templates, install_starters
+from .theme import Q_STYLE
 
 console = Console()
 
@@ -21,14 +21,17 @@ BACK = "__back__"
 
 def draw_header():
     console.clear()
-    console.print(
-        Panel(
-            Text("ol — outline", style="bold white", justify="center"),
-            subtitle="[dim]Spin up projects in seconds[/dim]",
-            box=box.DOUBLE_EDGE,
-            style="bold blue",
-        )
+    console.print()
+    console.rule(
+        "[bold blue]ol[/bold blue] [dim]outline · spin up projects in seconds[/dim]",
+        style="blue",
     )
+    console.print()
+
+
+def pause():
+    """Let the user read output before the next screen clear."""
+    console.input("\n[dim]Press Enter to continue...[/dim]")
 
 
 def run_template_management():
@@ -45,6 +48,7 @@ def run_template_management():
                 questionary.Choice("  Remove a template", value="remove"),
                 questionary.Choice("← Back", value=BACK),
             ],
+            style=Q_STYLE,
         ).ask()
 
         if not action or action == BACK:
@@ -54,10 +58,12 @@ def run_template_management():
 
         if action == "list":
             list_templates()
-            console.input("\n[dim]Press Enter to continue...[/dim]")
+            pause()
 
         elif action == "add":
-            template_name = questionary.text("Template name: (Ctrl+C to go back)").ask()
+            template_name = questionary.text(
+                "Template name: (Ctrl+C to go back)", style=Q_STYLE
+            ).ask()
             if not template_name:
                 continue
 
@@ -68,6 +74,7 @@ def run_template_management():
                     questionary.Choice("  Git URL", value="git"),
                     questionary.Choice("← Back", value=BACK),
                 ],
+                style=Q_STYLE,
             ).ask()
 
             if not source_type or source_type == BACK:
@@ -75,34 +82,37 @@ def run_template_management():
 
             if source_type == "local":
                 source = questionary.path(
-                    "Source directory path: (Ctrl+C to go back)"
+                    "Source directory path: (Ctrl+C to go back)", style=Q_STYLE
                 ).ask()
                 if not source:
                     continue
                 add(template_name, source)
+                pause()
 
             elif source_type == "git":
-                url = questionary.text("Git URL: (Ctrl+C to go back)").ask()
+                url = questionary.text(
+                    "Git URL: (Ctrl+C to go back)", style=Q_STYLE
+                ).ask()
                 if not url:
                     continue
                 clone_from_git(template_name, url)
-
-            console.input("\n[dim]Press Enter to continue...[/dim]")
+                pause()
 
         elif action == "remove":
             if not templates:
                 console.print("[yellow]No templates to remove.[/yellow]")
-                console.input("\n[dim]Press Enter to continue...[/dim]")
+                pause()
             else:
                 template_to_remove = questionary.select(
                     "Select template to remove:",
                     choices=templates + [questionary.Choice("← Back", value=BACK)],
+                    style=Q_STYLE,
                 ).ask()
                 if not template_to_remove or template_to_remove == BACK:
                     continue
 
                 remove(template_to_remove)
-                console.input("\n[dim]Press Enter to continue...[/dim]")
+                pause()
 
 
 def _manage_custom_addons(config: dict):
@@ -118,7 +128,7 @@ def _manage_custom_addons(config: dict):
             choices.append(questionary.Choice("  Remove custom add-on", value="remove"))
         choices.append(questionary.Choice("← Back", value=BACK))
 
-        action = questionary.select("Custom Add-ons", choices=choices).ask()
+        action = questionary.select("Custom Add-ons", choices=choices, style=Q_STYLE).ask()
 
         if not action or action == BACK:
             break
@@ -126,10 +136,14 @@ def _manage_custom_addons(config: dict):
         console.print()
 
         if action == "add":
-            label = questionary.text("Add-on label (e.g. 'My Tool'): ").ask()
+            label = questionary.text(
+                "Add-on label (e.g. 'My Tool'): ", style=Q_STYLE
+            ).ask()
             if not label:
                 continue
-            cmd = questionary.text("Command to run (e.g. 'npx my-tool init'): ").ask()
+            cmd = questionary.text(
+                "Command to run (e.g. 'npx my-tool init'): ", style=Q_STYLE
+            ).ask()
             if not cmd:
                 continue
             key = label.lower().replace(" ", "-")
@@ -137,6 +151,7 @@ def _manage_custom_addons(config: dict):
                 overwrite = questionary.confirm(
                     f"An add-on named '{custom[key]['label']}' already exists. Overwrite?",
                     default=False,
+                    style=Q_STYLE,
                 ).ask()
                 if not overwrite:
                     continue
@@ -144,7 +159,7 @@ def _manage_custom_addons(config: dict):
             config["custom_addons"] = custom
             save_config(config)
             console.print(f"[green]Add-on '[bold]{label}[/bold]' saved.[/green]")
-            console.input("\n[dim]Press Enter to continue...[/dim]")
+            pause()
 
         elif action == "remove":
             to_remove = questionary.select(
@@ -154,6 +169,7 @@ def _manage_custom_addons(config: dict):
                     for k, info in custom.items()
                 ]
                 + [questionary.Choice("← Back", value=BACK)],
+                style=Q_STYLE,
             ).ask()
             if not to_remove or to_remove == BACK:
                 continue
@@ -161,7 +177,7 @@ def _manage_custom_addons(config: dict):
             config["custom_addons"] = custom
             save_config(config)
             console.print(f"[green]Removed '[bold]{removed_label}[/bold]'.[/green]")
-            console.input("\n[dim]Press Enter to continue...[/dim]")
+            pause()
 
 
 def run_preferences():
@@ -178,6 +194,7 @@ def run_preferences():
                 questionary.Choice("  Manage custom add-ons", value="addons"),
                 questionary.Choice("← Back", value=BACK),
             ],
+            style=Q_STYLE,
         ).ask()
 
         if not action or action == BACK:
@@ -189,7 +206,7 @@ def run_preferences():
                 config["editor"] = editor
                 save_config(config)
                 console.print(f"[green]Editor set to '[bold]{editor}[/bold]'.[/green]")
-                console.input("\n[dim]Press Enter to continue...[/dim]")
+                pause()
 
         elif action == "addons":
             _manage_custom_addons(config)
@@ -202,8 +219,8 @@ def _install_starters_verbose() -> None:
         console.print(f"  [green]✓[/green] [bold]{name}[/bold] — {desc}")
 
 
-def run_onboarding() -> bool:
-    """First-run flow when no templates exist yet. Returns True if it handled setup."""
+def run_onboarding():
+    """First-run flow when no templates exist yet."""
     console.print(
         Panel(
             "Welcome! [bold]ol[/bold] stamps out new projects from [bold]templates[/bold] — "
@@ -224,27 +241,123 @@ def run_onboarding() -> bool:
             questionary.Choice("  Add my own template", value="manage"),
             questionary.Choice("  Skip for now", value="skip"),
         ],
+        style=Q_STYLE,
     ).ask()
 
     if action == "starters":
         _install_starters_verbose()
-        console.print(
-            "\nNow pick [bold]Create project from template[/bold] and try one."
-        )
-        console.input("\n[dim]Press Enter to continue...[/dim]")
-        return True
-
-    if action == "manage":
+        pause()
+    elif action == "manage":
         run_template_management()
-        return True
 
-    return False
+
+Created = tuple[str, Path, list[str]]
+
+
+def run_create_project() -> tuple[str, Created | None]:
+    """One create-project pass.
+
+    Returns ('again' | 'menu' | 'exit', created project info or None).
+    """
+    templates = get_templates()
+    if not templates:
+        console.print("[yellow]No templates available.[/yellow]")
+        if questionary.confirm(
+            "Install the bundled starter templates?", default=True, style=Q_STYLE
+        ).ask():
+            _install_starters_verbose()
+            return "again", None
+        return "menu", None
+
+    template_choices = []
+    for t in templates:
+        desc = load_manifest(TEMPLATES_DIR / t)["description"]
+        template_choices.append(
+            questionary.Choice(f"{t} — {desc}" if desc else t, value=t)
+        )
+
+    template_choice = questionary.select(
+        "Select a template:",
+        choices=template_choices + [questionary.Choice("← Back", value=BACK)],
+        style=Q_STYLE,
+    ).ask()
+    if not template_choice or template_choice == BACK:
+        return "menu", None
+
+    name = questionary.text("Project name: (Ctrl+C to go back)", style=Q_STYLE).ask()
+    if not name:
+        return "menu", None
+
+    manifest = load_manifest(TEMPLATES_DIR / template_choice)
+    variables = prompt_variables(manifest)
+
+    config = load_config()
+    custom = config.get("custom_addons", {})
+
+    supported = manifest["supported_addons"]
+    builtins = (
+        BUILTIN_ADDONS
+        if supported is None
+        else {k: v for k, v in BUILTIN_ADDONS.items() if k in supported}
+    )
+    present = detect_present_addons(TEMPLATES_DIR / template_choice)
+    builtins = {k: v for k, v in builtins.items() if k not in present}
+    if present:
+        console.print(
+            f"\n[dim]Already in this template: {', '.join(sorted(present))}[/dim]"
+        )
+    recommended = set(manifest["recommended_addons"])
+
+    all_addon_choices = [
+        questionary.Choice(
+            f"{info['label']}  (recommended)" if key in recommended else info["label"],
+            value=info["cmd"],
+            checked=key in recommended,
+        )
+        for key, info in builtins.items()
+    ] + [
+        questionary.Choice(info["label"], value=info["cmd"])
+        for info in custom.values()
+    ]
+
+    selected_cmds: list[str] = []
+    if all_addon_choices:
+        console.print(
+            "\n[bold]Select add-ons[/bold]  "
+            "[dim]SPACE[/dim] [bold white]=toggle[/bold white]   "
+            "[dim]ENTER[/dim] [bold white]=confirm[/bold white]\n"
+        )
+        selected_cmds = questionary.checkbox(
+            "Add-ons:",
+            choices=all_addon_choices,
+            style=Q_STYLE,
+        ).ask() or []
+        console.print()
+
+    if scaffold_project(name, template_choice, variables, manifest) is None:
+        return "menu", None
+    created: Created = (name, Path.cwd() / name, manifest["docs"])
+    run_addons(Path.cwd() / name, selected_cmds)
+    console.print()
+    open_in_editor(Path.cwd() / name)
+
+    console.print()
+    next_action = questionary.select(
+        "What next?",
+        choices=[
+            questionary.Choice("  Create another project", value="again"),
+            questionary.Choice("  Back to menu", value="menu"),
+            questionary.Choice("  Exit", value="exit"),
+        ],
+        style=Q_STYLE,
+    ).ask()
+    return next_action or "menu", created
 
 
 def run_interactive():
     """Main menu."""
     offered_onboarding = False
-    last_created: tuple[str, Path, list[str]] | None = None
+    last_created: Created | None = None
     while True:
         draw_header()
         if last_created:
@@ -256,13 +369,10 @@ def run_interactive():
             if docs:
                 console.print("[dim]docs:[/dim] " + "  ".join(docs))
             console.print()
-        templates = get_templates()
 
-        if not templates and not offered_onboarding:
+        if not get_templates() and not offered_onboarding:
             offered_onboarding = True
-            if run_onboarding():
-                continue
-            draw_header()
+            run_onboarding()
 
         action = questionary.select(
             "What would you like to do?",
@@ -272,10 +382,10 @@ def run_interactive():
                 questionary.Choice("  Preferences", value="prefs"),
                 questionary.Choice("  Exit", value="exit"),
             ],
+            style=Q_STYLE,
         ).ask()
 
         if action == "exit" or action is None:
-            console.clear()
             console.print("[dim]Bye![/dim]")
             break
 
@@ -287,88 +397,13 @@ def run_interactive():
             run_preferences()
             continue
 
-        console.print()
-
         if action == "init":
-            if not templates:
-                console.print("[yellow]No templates available.[/yellow]")
-                if questionary.confirm(
-                    "Install the bundled starter templates?", default=True
-                ).ask():
-                    _install_starters_verbose()
-                    console.print(
-                        "\n[dim]Pick 'Create project from template' again to use one.[/dim]"
-                    )
-                console.input("\n[dim]Press Enter to continue...[/dim]")
-            else:
-                template_choices = []
-                for t in templates:
-                    desc = load_manifest(TEMPLATES_DIR / t)["description"]
-                    template_choices.append(
-                        questionary.Choice(f"{t} — {desc}" if desc else t, value=t)
-                    )
-
-                template_choice = questionary.select(
-                    "Select a template:",
-                    choices=template_choices
-                    + [questionary.Choice("← Back", value=BACK)],
-                ).ask()
-                if not template_choice or template_choice == BACK:
-                    continue
-
-                name = questionary.text("Project name: (Ctrl+C to go back)").ask()
-                if not name:
-                    continue
-
-                manifest = load_manifest(TEMPLATES_DIR / template_choice)
-                variables = prompt_variables(manifest)
-
-                config = load_config()
-                custom = config.get("custom_addons", {})
-
-                supported = manifest["supported_addons"]
-                builtins = (
-                    BUILTIN_ADDONS
-                    if supported is None
-                    else {k: v for k, v in BUILTIN_ADDONS.items() if k in supported}
-                )
-                present = detect_present_addons(TEMPLATES_DIR / template_choice)
-                builtins = {k: v for k, v in builtins.items() if k not in present}
-                if present:
-                    console.print(
-                        f"\n[dim]Already in this template: {', '.join(sorted(present))}[/dim]"
-                    )
-                recommended = set(manifest["recommended_addons"])
-
-                all_addon_choices = [
-                    questionary.Choice(
-                        info["label"], value=info["cmd"], checked=key in recommended
-                    )
-                    for key, info in builtins.items()
-                ] + [
-                    questionary.Choice(info["label"], value=info["cmd"])
-                    for info in custom.values()
-                ]
-
-                selected_cmds: list[str] = []
-                if all_addon_choices:
-                    console.print(
-                        "\n[bold]Select add-ons[/bold]  "
-                        "[dim]SPACE[/dim] [bold white]=toggle[/bold white]   "
-                        "[dim]ENTER[/dim] [bold white]=confirm[/bold white]\n"
-                    )
-                    selected_cmds = questionary.checkbox(
-                        "Add-ons:",
-                        choices=all_addon_choices,
-                    ).ask() or []
-                    console.print()
-
-                if scaffold_project(name, template_choice, variables, manifest) is None:
-                    console.input("\n[dim]Press Enter to continue...[/dim]")
-                    continue
-                last_created = (name, Path.cwd() / name, manifest["docs"])
-                run_addons(Path.cwd() / name, selected_cmds)
-                console.print()
-                open_in_editor(Path.cwd() / name)
-                if config.get("editor") not in TERMINAL_EDITORS:
-                    console.input("\n[dim]Press Enter to continue...[/dim]")
+            while True:
+                next_action, created = run_create_project()
+                if created:
+                    last_created = created
+                if next_action != "again":
+                    break
+            if next_action == "exit":
+                console.print("[dim]Bye![/dim]")
+                break
