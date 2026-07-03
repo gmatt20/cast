@@ -1,6 +1,12 @@
+import json
 from pathlib import Path
 
-from ol.scaffolding import _is_node_cmd, run_addons, scaffold_project
+from ol.scaffolding import (
+    _is_node_cmd,
+    detect_present_addons,
+    run_addons,
+    scaffold_project,
+)
 
 
 def test_renders_project_name_and_variables(make_template):
@@ -93,6 +99,28 @@ def test_run_addons_skips_node_cmds_without_package_json(tmp_path):
     run_addons(tmp_path, ["npx sometool init", "echo ok > ran.txt"])
     assert not (tmp_path / "node_modules").exists()
     assert (tmp_path / "ran.txt").read_text().strip() == "ok"
+
+
+def test_detect_present_addons_from_package_json(tmp_path):
+    (tmp_path / "package.json").write_text(
+        json.dumps(
+            {
+                "dependencies": {"tailwindcss": "^4.0.0"},
+                "devDependencies": {"eslint": "^9.0.0"},
+            }
+        )
+    )
+    assert detect_present_addons(tmp_path) == {"tailwind", "eslint"}
+
+
+def test_detect_present_addons_from_config_files(tmp_path):
+    (tmp_path / "components.json").write_text("{}")
+    assert detect_present_addons(tmp_path) == {"shadcn"}
+
+
+def test_detect_present_addons_handles_bad_package_json(tmp_path):
+    (tmp_path / "package.json").write_text("{not json")
+    assert detect_present_addons(tmp_path) == set()
 
 
 def test_is_node_cmd_classification():

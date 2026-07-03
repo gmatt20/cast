@@ -11,7 +11,7 @@ from .config import load_config
 from .constants import BUILTIN_ADDONS, IGNORE_PATTERNS, TEMPLATES_DIR
 from .editor import open_in_editor
 from .manifest import load_manifest, prompt_variables
-from .scaffolding import run_addons, scaffold_project
+from .scaffolding import detect_present_addons, run_addons, scaffold_project
 from .templates import ensure_templates_dir, get_templates, install_starters
 
 console = Console()
@@ -68,6 +68,7 @@ def init(
     if addons:
         available = {**BUILTIN_ADDONS, **load_config().get("custom_addons", {})}
         supported = manifest["supported_addons"]
+        present = detect_present_addons(blueprint_dir)
         for key in [k.strip() for k in addons.split(",") if k.strip()]:
             if key not in available:
                 console.print(
@@ -75,6 +76,12 @@ def init(
                     f"Available: {', '.join(available)}"
                 )
                 raise typer.Exit(code=1)
+            if key in present:
+                console.print(
+                    f"  [yellow]⚠ skipped[/yellow] [bold]{key}[/bold] "
+                    "[dim](already in this template)[/dim]"
+                )
+                continue
             if key in BUILTIN_ADDONS and supported is not None and key not in supported:
                 console.print(
                     f"  [yellow]⚠ skipped[/yellow] [bold]{key}[/bold] "
@@ -108,8 +115,14 @@ def info(
         raise typer.Exit(code=1)
 
     manifest = load_manifest(blueprint_dir)
+    included = sorted(detect_present_addons(blueprint_dir))
     if as_json:
-        print(json.dumps({"name": template_name, **manifest}, indent=2))
+        print(
+            json.dumps(
+                {"name": template_name, **manifest, "included_addons": included},
+                indent=2,
+            )
+        )
         return
 
     console.print(f"\n[bold cyan]{template_name}[/bold cyan]")
@@ -125,6 +138,11 @@ def info(
             table.add_row(v["name"], str(v.get("prompt", "")), str(v.get("default", "")))
         console.print(table)
 
+    if included:
+        console.print(
+            f"[bold]Already included:[/bold] {', '.join(included)} "
+            "[dim](won't be offered as add-ons)[/dim]"
+        )
     if manifest["recommended_addons"]:
         console.print(
             f"[bold]Recommended add-ons:[/bold] {', '.join(manifest['recommended_addons'])}"

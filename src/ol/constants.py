@@ -18,16 +18,58 @@ IGNORE_PATTERNS = shutil.ignore_patterns(
     "node_modules", ".venv", ".git", "__pycache__", "*.pyc", ".DS_Store"
 )
 
-# Built-in add-ons — official CLI setup commands run inside the new project
-BUILTIN_ADDONS: dict[str, dict[str, str]] = {
-    "tailwind": {"label": "Tailwind CSS",  "cmd": "npx tailwindcss@latest init"},
-    "supabase": {"label": "Supabase",      "cmd": "npx supabase init"},
-    "shadcn":   {"label": "shadcn/ui",     "cmd": "npx shadcn@latest init"},
-    "prisma":   {"label": "Prisma ORM",    "cmd": "npx prisma init"},
-    "drizzle":  {"label": "Drizzle ORM",   "cmd": "npx drizzle-kit generate"},
-    "eslint":   {"label": "ESLint",        "cmd": "npm init @eslint/config@latest"},
-    "husky":    {"label": "Husky",         "cmd": "npx husky init"},
-    "biome":    {"label": "Biome",         "cmd": "npx @biomejs/biome init"},
+# Built-in add-ons — official CLI setup commands run inside the new project.
+# "detect" = npm deps and "detect_files" = config files that mean the add-on
+# is already part of a template, so offering to install it would be redundant.
+BUILTIN_ADDONS: dict[str, dict] = {
+    "tailwind": {
+        "label": "Tailwind CSS",
+        "cmd": "npx tailwindcss@latest init",
+        "detect": ["tailwindcss"],
+        "detect_files": ["tailwind.config.js", "tailwind.config.ts", "tailwind.config.mjs"],
+    },
+    "supabase": {
+        "label": "Supabase",
+        "cmd": "npx supabase init",
+        "detect": ["supabase", "@supabase/supabase-js"],
+        "detect_files": ["supabase/config.toml"],
+    },
+    "shadcn": {
+        "label": "shadcn/ui",
+        "cmd": "npx shadcn@latest init",
+        "detect": [],
+        "detect_files": ["components.json"],
+    },
+    "prisma": {
+        "label": "Prisma ORM",
+        "cmd": "npx prisma init",
+        "detect": ["prisma", "@prisma/client"],
+        "detect_files": ["prisma/schema.prisma"],
+    },
+    "drizzle": {
+        "label": "Drizzle ORM",
+        "cmd": "npx drizzle-kit generate",
+        "detect": ["drizzle-orm", "drizzle-kit"],
+        "detect_files": ["drizzle.config.ts"],
+    },
+    "eslint": {
+        "label": "ESLint",
+        "cmd": "npm init @eslint/config@latest",
+        "detect": ["eslint"],
+        "detect_files": ["eslint.config.js", "eslint.config.mjs", ".eslintrc.json"],
+    },
+    "husky": {
+        "label": "Husky",
+        "cmd": "npx husky init",
+        "detect": ["husky"],
+        "detect_files": [".husky"],
+    },
+    "biome": {
+        "label": "Biome",
+        "cmd": "npx @biomejs/biome init",
+        "detect": ["@biomejs/biome"],
+        "detect_files": ["biome.json"],
+    },
 }
 
 # Maps a sentinel file to the install command to run in the project root

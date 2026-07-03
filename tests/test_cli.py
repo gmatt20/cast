@@ -71,6 +71,27 @@ def test_init_skips_addon_unsupported_by_template(make_template, monkeypatch):
     assert not (Path.cwd() / "myapp" / "addon.txt").exists()
 
 
+def test_init_skips_addon_already_in_template(make_template):
+    make_template(
+        "demo",
+        {"package.json": '{"dependencies": {"tailwindcss": "^4.0.0"}}'},
+        manifest={"post_init": []},
+    )
+    result = runner.invoke(app, ["init", "myapp", "demo", "--addons", "tailwind"])
+    assert result.exit_code == 0
+    assert "already in this template" in result.output
+
+
+def test_info_json_reports_included_addons(make_template):
+    make_template(
+        "demo",
+        {"package.json": '{"dependencies": {"tailwindcss": "^4.0.0"}}'},
+        manifest={"post_init": []},
+    )
+    result = runner.invoke(app, ["info", "demo", "--json"])
+    assert json.loads(result.output)["included_addons"] == ["tailwind"]
+
+
 def test_list_json(make_template):
     make_template("demo", {"a.txt": "x"}, manifest={"description": "A demo"})
     make_template("bare", {"a.txt": "x"})

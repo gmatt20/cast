@@ -12,28 +12,22 @@ from .config import load_config, save_config
 from .constants import BUILTIN_ADDONS, TEMPLATES_DIR, TERMINAL_EDITORS
 from .editor import open_in_editor, pick_editor_interactive
 from .manifest import load_manifest, prompt_variables
-from .scaffolding import run_addons, scaffold_project
+from .scaffolding import detect_present_addons, run_addons, scaffold_project
 from .templates import clone_from_git, get_templates, install_starters
 
 console = Console()
 
 BACK = "__back__"
 
-# One shared width so the header and panels line up when centered
-APP_WIDTH = 64
-
 
 def draw_header():
     console.clear()
     console.print(
-        Align.center(
-            Panel(
-                Text("ol — outline", style="bold white", justify="center"),
-                subtitle="[dim]Spin up projects in seconds[/dim]",
-                box=box.DOUBLE_EDGE,
-                style="bold blue",
-                width=APP_WIDTH,
-            )
+        Panel(
+            Text("ol — outline", style="bold white", justify="center"),
+            subtitle="[dim]Spin up projects in seconds[/dim]",
+            box=box.DOUBLE_EDGE,
+            style="bold blue",
         )
     )
 
@@ -346,6 +340,12 @@ def run_interactive():
                     if supported is None
                     else {k: v for k, v in BUILTIN_ADDONS.items() if k in supported}
                 )
+                present = detect_present_addons(TEMPLATES_DIR / template_choice)
+                builtins = {k: v for k, v in builtins.items() if k not in present}
+                if present:
+                    console.print(
+                        f"\n[dim]Already in this template: {', '.join(sorted(present))}[/dim]"
+                    )
                 recommended = set(manifest["recommended_addons"])
 
                 all_addon_choices = [

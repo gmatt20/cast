@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -8,7 +9,7 @@ from rich.align import Align
 from rich.console import Console
 from rich.panel import Panel
 
-from .constants import MANIFEST_FILE, POST_INIT_HOOKS, TEMPLATES_DIR
+from .constants import BUILTIN_ADDONS, MANIFEST_FILE, POST_INIT_HOOKS, TEMPLATES_DIR
 from .manifest import load_manifest
 from .templates import ensure_templates_dir
 
@@ -84,6 +85,32 @@ def scaffold_project(
 
 def _is_node_cmd(cmd: str) -> bool:
     return cmd.split()[0] in {"npx", "npm", "pnpm", "yarn", "bun", "bunx"}
+
+
+def detect_present_addons(project_dir: Path) -> set[str]:
+    """Built-in add-on keys already satisfied by a template or project.
+
+    Checks package.json dependencies and well-known config files, so
+    e.g. a Next.js template that ships Tailwind isn't offered Tailwind again.
+    """
+    deps: set[str] = set()
+    package_json = project_dir / "package.json"
+    if package_json.exists():
+        try:
+            data = json.loads(package_json.read_text(encoding="utf-8"))
+            for section in ("dependencies", "devDependencies"):
+                if isinstance(data.get(section), dict):
+                    deps.update(data[section])
+        except Exception:
+            pass
+
+    present = set()
+    for key, info in BUILTIN_ADDONS.items():
+        if deps & set(info.get("detect", ())):
+            present.add(key)
+        elif any((project_dir / f).exists() for f in info.get("detect_files", ())):
+            present.add(key)
+    return present
 
 
 def run_addons(target_dir: Path, addon_cmds: list[str]):
