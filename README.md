@@ -22,9 +22,16 @@ Or use it directly:
 ol init myapp nextjs      # scaffold 'myapp' from the 'nextjs' template
 ol add nextjs ~/code/my-starter   # save a local directory as a template
 ol list                   # list saved templates
+ol info nextjs            # show a template's variables, add-ons, and docs
 ol remove nextjs          # delete a template
 ol starter                # install the bundled starter templates
 ```
+
+`init` is fully scriptable: `--var KEY=VALUE` sets template variables without prompting, `--addons tailwind,prisma` runs add-ons, and `--open` launches your editor.
+
+### Works with AI coding agents
+
+Every command runs headless, so agents like Claude Code can drive `ol` directly: discover templates with `ol list --json`, inspect a template's variables and add-ons with `ol info <template> --json`, then scaffold with `ol init <name> <template> --var KEY=VALUE --addons ...`. No plugin needed — the CLI is the integration.
 
 New here? Just run `ol` — on first run it offers to install two starter templates: `starter`, a dependency-free mini site whose README explains how templating works, and `web`, a minimal Vite app. Scaffold one and you've seen the whole workflow.
 

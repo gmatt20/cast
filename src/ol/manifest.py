@@ -51,24 +51,27 @@ def load_manifest(template_dir: Path) -> dict:
     }
 
 
-def prompt_variables(manifest: dict) -> dict:
+def prompt_variables(manifest: dict, overrides: dict | None = None) -> dict:
     """Prompt for each manifest variable and return the Jinja context additions.
 
-    Without a TTY (scripts, CI) every variable resolves to its default.
+    Variables already set in overrides (e.g. from --var) are never prompted,
+    and extra override keys pass through untouched. Without a TTY (scripts,
+    CI, AI agents) every remaining variable resolves to its default.
     """
-    variables = manifest["variables"]
-    if not variables:
-        return {}
+    overrides = dict(overrides or {})
+    remaining = [v for v in manifest["variables"] if v["name"] not in overrides]
+    if not remaining:
+        return overrides
 
     if not sys.stdin.isatty():
-        return {v["name"]: str(v.get("default", "")) for v in variables}
+        return {v["name"]: str(v.get("default", "")) for v in remaining} | overrides
 
     console.print()
     values: dict[str, str] = {}
-    for var in variables:
+    for var in remaining:
         default = str(var.get("default", ""))
         answer = questionary.text(
             f"{var.get('prompt') or var['name']}:", default=default
         ).ask()
         values[var["name"]] = answer if answer is not None else default
-    return values
+    return values | overrides

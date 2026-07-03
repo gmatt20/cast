@@ -1,3 +1,4 @@
+import json
 import shutil
 from pathlib import Path
 
@@ -6,17 +7,44 @@ from rich import box
 from rich.console import Console
 from rich.table import Table
 
-from .constants import IGNORE_PATTERNS, TEMPLATES_DIR
+from .config import load_config
+from .constants import BUILTIN_ADDONS, IGNORE_PATTERNS, TEMPLATES_DIR
+from .editor import open_in_editor
 from .manifest import load_manifest, prompt_variables
-from .scaffolding import scaffold_project
+from .scaffolding import run_addons, scaffold_project
 from .templates import ensure_templates_dir, get_templates, install_starters
 
 console = Console()
-app = typer.Typer()
+app = typer.Typer(
+    help=(
+        "Scaffold projects in seconds from your own templates. "
+        "Run `ol` with no arguments for the interactive menu; every command "
+        "also works headless for scripts and AI agents (use `list --json` "
+        "and `info --json` to discover templates, then `init` with --var/--addons)."
+    )
+)
 
 
 @app.command()
-def init(name: str, template_name: str):
+def init(
+    name: str,
+    template_name: str,
+    var: list[str] = typer.Option(
+        [],
+        "--var",
+        help="Set a template variable as KEY=VALUE (repeatable). "
+        "Unset variables are prompted, or fall back to their defaults without a TTY.",
+    ),
+    addons: str = typer.Option(
+        "",
+        "--addons",
+        help="Comma-separated add-on keys to run after scaffolding "
+        "(see `ol info <template>` for supported keys).",
+    ),
+    open_editor: bool = typer.Option(
+        False, "--open", help="Open the new project in your configured editor."
+    ),
+):
     """Initialize a new project from a managed template."""
     blueprint_dir = TEMPLATES_DIR / template_name
     if not blueprint_dir.exists():
@@ -25,15 +53,120 @@ def init(name: str, template_name: str):
         )
         raise typer.Exit(code=1)
 
+    overrides: dict[str, str] = {}
+    for item in var:
+        key, sep, value = item.partition("=")
+        if not sep or not key.strip():
+            console.print(f"[red]Error:[/red] --var expects KEY=VALUE, got '{item}'.")
+            raise typer.Exit(code=1)
+        overrides[key.strip()] = value
+
     manifest = load_manifest(blueprint_dir)
-    variables = prompt_variables(manifest)
-    scaffold_project(name, template_name, variables, manifest)
+
+    # Resolve add-on keys before scaffolding so bad input fails with no side effects
+    addon_cmds: list[str] = []
+    if addons:
+        available = {**BUILTIN_ADDONS, **load_config().get("custom_addons", {})}
+        supported = manifest["supported_addons"]
+        for key in [k.strip() for k in addons.split(",") if k.strip()]:
+            if key not in available:
+                console.print(
+                    f"[red]Error:[/red] Unknown add-on '[bold]{key}[/bold]'. "
+                    f"Available: {', '.join(available)}"
+                )
+                raise typer.Exit(code=1)
+            if key in BUILTIN_ADDONS and supported is not None and key not in supported:
+                console.print(
+                    f"  [yellow]⚠ skipped[/yellow] [bold]{key}[/bold] "
+                    "[dim](not supported by this template)[/dim]"
+                )
+                continue
+            addon_cmds.append(available[key]["cmd"])
+
+    variables = prompt_variables(manifest, overrides)
+    target_dir = scaffold_project(name, template_name, variables, manifest)
+    if target_dir is None:
+        raise typer.Exit(code=1)
+    run_addons(target_dir, addon_cmds)
+    if open_editor:
+        open_in_editor(target_dir)
+
+
+@app.command()
+def info(
+    template_name: str,
+    as_json: bool = typer.Option(
+        False, "--json", help="Machine-readable output for scripts and AI agents."
+    ),
+):
+    """Show a template's manifest: description, variables, add-ons, docs."""
+    blueprint_dir = TEMPLATES_DIR / template_name
+    if not blueprint_dir.exists():
+        console.print(
+            f"[red]Error:[/red] Template '[bold]{template_name}[/bold]' not found."
+        )
+        raise typer.Exit(code=1)
+
+    manifest = load_manifest(blueprint_dir)
+    if as_json:
+        print(json.dumps({"name": template_name, **manifest}, indent=2))
+        return
+
+    console.print(f"\n[bold cyan]{template_name}[/bold cyan]")
+    if manifest["description"]:
+        console.print(f"  {manifest['description']}")
+
+    if manifest["variables"]:
+        table = Table(title="Variables", box=box.SIMPLE_HEAVY)
+        table.add_column("Name", style="bold")
+        table.add_column("Prompt", style="dim")
+        table.add_column("Default")
+        for v in manifest["variables"]:
+            table.add_row(v["name"], str(v.get("prompt", "")), str(v.get("default", "")))
+        console.print(table)
+
+    if manifest["recommended_addons"]:
+        console.print(
+            f"[bold]Recommended add-ons:[/bold] {', '.join(manifest['recommended_addons'])}"
+        )
+    if manifest["supported_addons"] is not None:
+        console.print(
+            "[bold]Supported add-ons:[/bold] "
+            + (", ".join(manifest["supported_addons"]) or "[dim]none[/dim]")
+        )
+    if manifest["post_init"] is not None:
+        console.print(
+            "[bold]Post-init:[/bold] "
+            + ("; ".join(manifest["post_init"]) or "[dim]installs disabled[/dim]")
+        )
+    if manifest["docs"]:
+        console.print("[bold]Docs:[/bold]")
+        for url in manifest["docs"]:
+            console.print(f"  [link={url}]{url}[/link]")
 
 
 @app.command("list")
-def list_templates():
+def list_templates(
+    as_json: bool = typer.Option(
+        False, "--json", help="Machine-readable output for scripts and AI agents."
+    ),
+):
     """List all available templates."""
     templates = get_templates()
+    if as_json:
+        print(
+            json.dumps(
+                [
+                    {
+                        "name": t,
+                        "description": load_manifest(TEMPLATES_DIR / t)["description"],
+                    }
+                    for t in templates
+                ],
+                indent=2,
+            )
+        )
+        return
     if not templates:
         console.print(
             "[yellow]No templates found.[/yellow] Add one with [bold]add[/bold]."

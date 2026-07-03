@@ -10,6 +10,8 @@ def templates_dir(tmp_path, monkeypatch):
     tdir.mkdir()
     monkeypatch.setattr("ol.scaffolding.TEMPLATES_DIR", tdir)
     monkeypatch.setattr("ol.templates.TEMPLATES_DIR", tdir)
+    monkeypatch.setattr("ol.commands.TEMPLATES_DIR", tdir)
+    monkeypatch.setattr("ol.config.CONFIG_FILE", tdir / "config.json")
 
     workdir = tmp_path / "work"
     workdir.mkdir()
