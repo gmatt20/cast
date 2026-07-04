@@ -11,7 +11,7 @@ console = Console()
 
 
 def load_manifest(template_dir: Path) -> dict:
-    """Load and normalize a template's ol.json.
+    """Load and normalize a template's cast.json.
 
     Always returns the full normalized shape; a missing or invalid manifest
     yields the same defaults as an empty one, so callers never branch on

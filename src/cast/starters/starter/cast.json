@@ -1,8 +1,8 @@
 {
-  "description": "Tiny dependency-free site that teaches how ol templates work",
+  "description": "Tiny dependency-free site that teaches how cast templates work",
   "variables": [
     { "name": "author", "prompt": "Author name", "default": "you" },
-    { "name": "tagline", "prompt": "Project tagline", "default": "Built with ol" }
+    { "name": "tagline", "prompt": "Project tagline", "default": "Built with cast" }
   ],
   "addons": { "supported": [] },
   "post_init": [],

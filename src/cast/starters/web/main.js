@@ -1,7 +1,7 @@
 import "./style.css";
 
 const tagline =
-  document.querySelector('meta[name="tagline"]')?.content ?? "Scaffolded with ol";
+  document.querySelector('meta[name="tagline"]')?.content ?? "Scaffolded with cast";
 
 document.querySelector("#app").innerHTML = `
   <main>

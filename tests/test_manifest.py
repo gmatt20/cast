@@ -1,6 +1,6 @@
 import json
 
-from ol.manifest import load_manifest, prompt_variables
+from cast.manifest import load_manifest, prompt_variables
 
 EMPTY = {
     "description": "",
@@ -13,7 +13,7 @@ EMPTY = {
 
 
 def write_manifest(tmp_path, content: str):
-    (tmp_path / "ol.json").write_text(content, encoding="utf-8")
+    (tmp_path / "cast.json").write_text(content, encoding="utf-8")
 
 
 def test_missing_manifest_returns_defaults(tmp_path):
@@ -103,7 +103,7 @@ def test_prompt_variables_tty_asks_and_falls_back_on_cancel(monkeypatch):
         prompts.append((message, default))
         return FakePrompt(next(answers))
 
-    monkeypatch.setattr("ol.manifest.questionary.text", fake_text)
+    monkeypatch.setattr("cast.manifest.questionary.text", fake_text)
     manifest = {
         "variables": [
             {"name": "db", "prompt": "Database name", "default": "app"},

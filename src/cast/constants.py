@@ -8,7 +8,7 @@ CONFIG_FILE = TEMPLATES_DIR / "config.json"
 STARTERS_DIR = Path(__file__).parent / "starters"
 
 # Optional per-template manifest, read at scaffold time and never copied out
-MANIFEST_FILE = "ol.json"
+MANIFEST_FILE = "cast.json"
 
 # Editors that run inside the terminal and must block until closed
 TERMINAL_EDITORS = {"nvim", "vim", "vi", "nano", "emacs", "hx", "micro", "helix"}

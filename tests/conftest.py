@@ -8,10 +8,10 @@ def templates_dir(tmp_path, monkeypatch):
     """Redirect TEMPLATES_DIR to a temp dir and chdir into a scratch workspace."""
     tdir = tmp_path / "templates"
     tdir.mkdir()
-    monkeypatch.setattr("ol.scaffolding.TEMPLATES_DIR", tdir)
-    monkeypatch.setattr("ol.templates.TEMPLATES_DIR", tdir)
-    monkeypatch.setattr("ol.commands.TEMPLATES_DIR", tdir)
-    monkeypatch.setattr("ol.config.CONFIG_FILE", tdir / "config.json")
+    monkeypatch.setattr("cast.scaffolding.TEMPLATES_DIR", tdir)
+    monkeypatch.setattr("cast.templates.TEMPLATES_DIR", tdir)
+    monkeypatch.setattr("cast.commands.TEMPLATES_DIR", tdir)
+    monkeypatch.setattr("cast.config.CONFIG_FILE", tdir / "config.json")
 
     workdir = tmp_path / "work"
     workdir.mkdir()
@@ -31,7 +31,7 @@ def make_template(templates_dir):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
         if manifest is not None:
-            (tdir / "ol.json").write_text(json.dumps(manifest), encoding="utf-8")
+            (tdir / "cast.json").write_text(json.dumps(manifest), encoding="utf-8")
         return tdir
 
     return _make

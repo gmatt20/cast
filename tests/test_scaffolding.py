@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from ol.scaffolding import (
+from cast.scaffolding import (
     _is_node_cmd,
     detect_present_addons,
     run_addons,
@@ -25,7 +25,7 @@ def test_config_extensions_are_copied_verbatim(make_template):
 def test_manifest_is_not_copied_into_project(make_template):
     make_template("demo", {"a.txt": "hi"}, manifest={"description": "x"})
     target = scaffold_project("myapp", "demo")
-    assert not (target / "ol.json").exists()
+    assert not (target / "cast.json").exists()
     assert (target / "a.txt").exists()
 
 
@@ -59,7 +59,7 @@ def test_git_init_runs(make_template):
 
 def test_post_init_override_replaces_detection(make_template, monkeypatch):
     monkeypatch.setattr(
-        "ol.scaffolding.POST_INIT_HOOKS", [("sentinel.txt", ["touch", "detected.txt"])]
+        "cast.scaffolding.POST_INIT_HOOKS", [("sentinel.txt", ["touch", "detected.txt"])]
     )
     make_template(
         "demo",
@@ -73,7 +73,7 @@ def test_post_init_override_replaces_detection(make_template, monkeypatch):
 
 def test_empty_post_init_skips_detection(make_template, monkeypatch):
     monkeypatch.setattr(
-        "ol.scaffolding.POST_INIT_HOOKS", [("sentinel.txt", ["touch", "detected.txt"])]
+        "cast.scaffolding.POST_INIT_HOOKS", [("sentinel.txt", ["touch", "detected.txt"])]
     )
     make_template("demo", {"sentinel.txt": "x"}, manifest={"post_init": []})
     target = scaffold_project("myapp", "demo")
@@ -82,7 +82,7 @@ def test_empty_post_init_skips_detection(make_template, monkeypatch):
 
 def test_sentinel_detection_without_manifest(make_template, monkeypatch):
     monkeypatch.setattr(
-        "ol.scaffolding.POST_INIT_HOOKS", [("sentinel.txt", ["touch", "detected.txt"])]
+        "cast.scaffolding.POST_INIT_HOOKS", [("sentinel.txt", ["touch", "detected.txt"])]
     )
     make_template("demo", {"sentinel.txt": "x"})
     target = scaffold_project("myapp", "demo")

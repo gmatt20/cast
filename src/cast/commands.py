@@ -18,7 +18,7 @@ console = Console()
 app = typer.Typer(
     help=(
         "Scaffold projects in seconds from your own templates. "
-        "Run `ol` with no arguments for the interactive menu; every command "
+        "Run `cast` with no arguments for the interactive menu; every command "
         "also works headless for scripts and AI agents (use `list --json` "
         "and `info --json` to discover templates, then `init` with --var/--addons)."
     )
@@ -39,7 +39,7 @@ def init(
         "",
         "--addons",
         help="Comma-separated add-on keys to run after scaffolding "
-        "(see `ol info <template>` for supported keys).",
+        "(see `cast info <template>` for supported keys).",
     ),
     open_editor: bool = typer.Option(
         False, "--open", help="Open the new project in your configured editor."
@@ -250,7 +250,7 @@ def starter():
     for name in installed:
         desc = load_manifest(TEMPLATES_DIR / name)["description"]
         console.print(f"  [green]✓[/green] [bold]{name}[/bold] — {desc}")
-    console.print("\nTry: [bold]ol init myapp starter[/bold]")
+    console.print("\nTry: [bold]cast init myapp starter[/bold]")
 
 
 @app.command()

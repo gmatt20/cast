@@ -23,7 +23,7 @@ def draw_header():
     console.clear()
     console.print()
     console.rule(
-        "[bold blue]ol[/bold blue] [dim]outline · spin up projects in seconds[/dim]",
+        "[bold blue]cast[/bold blue] [dim]spin up projects in seconds[/dim]",
         style="blue",
     )
     console.print()
@@ -223,7 +223,7 @@ def run_onboarding():
     """First-run flow when no templates exist yet."""
     console.print(
         Panel(
-            "Welcome! [bold]ol[/bold] stamps out new projects from [bold]templates[/bold] — "
+            "Welcome! [bold]cast[/bold] stamps out new projects from [bold]templates[/bold] — "
             f"ordinary folders saved in [dim]{TEMPLATES_DIR}[/dim].\n"
             "You don't have any templates yet.",
             title="[bold]First run[/bold]",

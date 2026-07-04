@@ -3,7 +3,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from ol.commands import app
+from cast.commands import app
 
 runner = CliRunner()
 
@@ -51,7 +51,7 @@ def test_init_unknown_addon_fails_before_scaffolding(make_template):
 
 def test_init_runs_selected_addons(make_template, monkeypatch):
     monkeypatch.setattr(
-        "ol.commands.BUILTIN_ADDONS",
+        "cast.commands.BUILTIN_ADDONS",
         {"marker": {"label": "Marker", "cmd": "echo ran > addon.txt"}},
     )
     make_template("demo", {"a.txt": "x"})
@@ -62,7 +62,7 @@ def test_init_runs_selected_addons(make_template, monkeypatch):
 
 def test_init_skips_addon_unsupported_by_template(make_template, monkeypatch):
     monkeypatch.setattr(
-        "ol.commands.BUILTIN_ADDONS",
+        "cast.commands.BUILTIN_ADDONS",
         {"marker": {"label": "Marker", "cmd": "echo ran > addon.txt"}},
     )
     make_template("demo", {"a.txt": "x"}, manifest={"addons": {"supported": []}})
