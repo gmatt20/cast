@@ -1,6 +1,7 @@
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from jinja2 import Template
@@ -164,6 +165,16 @@ def run_addons(target_dir: Path, addon_cmds: list[str]):
             console.print(f"  [red]✗[/red] {cmd}")
 
 
+def _run_step(target_dir: Path, cmd: list[str]):
+    label = " ".join(cmd)
+    with console.status(f"[bold green]Running {label}...[/bold green]"):
+        result = subprocess.run(cmd, cwd=target_dir, capture_output=True, text=True)
+    if result.returncode == 0:
+        console.print(f"  [green]✓[/green] {label}")
+    else:
+        console.print(f"  [yellow]⚠ {label} failed:[/yellow] {result.stderr.strip()}")
+
+
 def run_post_init(target_dir: Path, commands: list[str] | None = None):
     """Run git init, then the manifest's post_init commands if given,
     otherwise any install commands detected via sentinel files.
@@ -183,28 +194,21 @@ def run_post_init(target_dir: Path, commands: list[str] | None = None):
 
     if commands is not None:
         for cmd in commands:
-            with console.status(f"[bold green]Running {cmd}...[/bold green]"):
-                result = subprocess.run(
-                    cmd, cwd=target_dir, shell=True, capture_output=True, text=True
-                )
-            if result.returncode == 0:
-                console.print(f"  [green]✓[/green] {cmd}")
-            else:
-                console.print(
-                    f"  [yellow]⚠ {cmd} failed:[/yellow] {result.stderr.strip()}"
-                )
+            _run_step(target_dir, cmd.split())
         return
+
+    is_python = (target_dir / "requirements.txt").exists() or (
+        target_dir / "pyproject.toml"
+    ).exists()
+
+    if is_python:
+        _run_step(target_dir, [sys.executable, "-m", "venv", ".venv"])
+        venv_bin = target_dir / ".venv" / ("Scripts" if sys.platform == "win32" else "bin")
+        venv_pip = str(venv_bin / "pip")
 
     for sentinel, cmd in POST_INIT_HOOKS:
         if (target_dir / sentinel).exists():
-            label = " ".join(cmd)
-            with console.status(f"[bold green]Running {label}...[/bold green]"):
-                result = subprocess.run(
-                    cmd, cwd=target_dir, capture_output=True, text=True
-                )
-            if result.returncode == 0:
-                console.print(f"  [green]✓[/green] {label}")
-            else:
-                console.print(
-                    f"  [yellow]⚠ {label} failed:[/yellow] {result.stderr.strip()}"
-                )
+            # Redirect pip calls into the venv
+            if is_python and cmd[0] == "pip":
+                cmd = [venv_pip] + cmd[1:]
+            _run_step(target_dir, cmd)
