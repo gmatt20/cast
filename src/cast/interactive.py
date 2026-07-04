@@ -57,7 +57,17 @@ def run_template_management():
         console.print()
 
         if action == "list":
-            list_templates()
+            draw_header()
+            templates = get_templates()
+            if not templates:
+                console.print("[yellow]No templates found.[/yellow] Add one first.")
+            else:
+                width = max(len(t) for t in templates)
+                console.print()
+                for t in templates:
+                    desc = load_manifest(TEMPLATES_DIR / t)["description"] or ""
+                    console.print(f"  [bold cyan]{t:<{width}}[/bold cyan]  [dim]{desc}[/dim]")
+                console.print()
             pause()
 
         elif action == "add":
