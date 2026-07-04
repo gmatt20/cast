@@ -5,7 +5,7 @@ Spin up projects in seconds. Save your own repos (local or from GitHub) as templ
 ## Install
 
 ```sh
-coming soon!
+pipx install cast-by-matt
 ```
 
 ## Usage
@@ -48,12 +48,12 @@ Optionally drop a `cast.json` at the root of a template to customize scaffolding
 
   // prompted at init; every value is available to Jinja, e.g. {{ db_name }}
   "variables": [
-    { "name": "db_name", "prompt": "Database name", "default": "app_db" }
+    { "name": "db_name", "prompt": "Database name", "default": "app_db" },
   ],
 
   "addons": {
-    "recommended": ["tailwind", "shadcn"],  // pre-checked in the add-on picker
-    "supported": ["tailwind", "shadcn", "prisma"]  // limits built-ins shown; omit to show all
+    "recommended": ["tailwind", "shadcn"], // pre-checked in the add-on picker
+    "supported": ["tailwind", "shadcn", "prisma"], // limits built-ins shown; omit to show all
   },
 
   // replaces automatic install detection (git init still always runs);
@@ -61,7 +61,7 @@ Optionally drop a `cast.json` at the root of a template to customize scaffolding
   "post_init": ["npm install", "cp .env.example .env"],
 
   // printed after scaffolding so you never hunt for docs again
-  "docs": ["https://nextjs.org/docs"]
+  "docs": ["https://nextjs.org/docs"],
 }
 ```
 

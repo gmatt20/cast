@@ -191,12 +191,12 @@ def list_templates(
         )
         return
 
-    table = Table(title="Available Templates", box=box.SIMPLE_HEAVY, show_lines=False)
-    table.add_column("Template", style="bold cyan")
-    table.add_column("Description", style="dim")
+    width = max(len(t) for t in templates)
+    console.print()
     for t in templates:
-        table.add_row(t, load_manifest(TEMPLATES_DIR / t)["description"])
-    console.print(table)
+        desc = load_manifest(TEMPLATES_DIR / t)["description"] or ""
+        console.print(f"  [bold cyan]{t:<{width}}[/bold cyan]  [dim]{desc}[/dim]")
+    console.print()
 
 
 @app.command()

@@ -24,13 +24,17 @@ IGNORE_PATTERNS = shutil.ignore_patterns(
 BUILTIN_ADDONS: dict[str, dict] = {
     "tailwind": {
         "label": "Tailwind CSS",
-        "cmd": "npx tailwindcss@latest init",
+        "cmd": "npm install tailwindcss @tailwindcss/cli",
         "detect": ["tailwindcss"],
-        "detect_files": ["tailwind.config.js", "tailwind.config.ts", "tailwind.config.mjs"],
+        "detect_files": [
+            "tailwind.config.js",
+            "tailwind.config.ts",
+            "tailwind.config.mjs",
+        ],
     },
     "supabase": {
         "label": "Supabase",
-        "cmd": "npx supabase init",
+        "cmd": "npm install @supabase/supabase-js @supabase/ssr && npx supabase init",
         "detect": ["supabase", "@supabase/supabase-js"],
         "detect_files": ["supabase/config.toml"],
     },
