@@ -327,17 +327,26 @@ def run_create_project() -> tuple[str, Created | None]:
         )
     recommended = set(manifest["recommended_addons"])
 
-    all_addon_choices = [
-        questionary.Choice(
-            f"{info['label']}  (recommended)" if key in recommended else info["label"],
-            value=info["cmd"],
-            checked=key in recommended,
-        )
-        for key, info in builtins.items()
-    ] + [
-        questionary.Choice(info["label"], value=info["cmd"])
-        for info in custom.values()
-    ]
+    all_addon_choices = (
+        [
+            questionary.Choice(
+                f"{info['label']}  (recommended)"
+                if key in recommended
+                else info["label"],
+                value=info["cmd"],
+                checked=key in recommended,
+            )
+            for key, info in builtins.items()
+        ]
+        + [
+            questionary.Choice(f"{info['label']}  (from template)", value=info["cmd"])
+            for info in manifest["custom_addons"].values()
+        ]
+        + [
+            questionary.Choice(info["label"], value=info["cmd"])
+            for info in custom.values()
+        ]
+    )
 
     selected_cmds: list[str] = []
     if all_addon_choices:

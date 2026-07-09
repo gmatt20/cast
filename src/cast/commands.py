@@ -51,7 +51,11 @@ def init(
     # Resolve add-on keys before scaffolding so bad input fails with no side effects
     addon_cmds: list[str] = []
     if addons:
-        available = {**BUILTIN_ADDONS, **load_config().get("custom_addons", {})}
+        available = {
+            **BUILTIN_ADDONS,
+            **manifest["custom_addons"],
+            **load_config().get("custom_addons", {}),
+        }
         supported = manifest["supported_addons"]
         present = detect_present_addons(blueprint_dir)
         ecosystems = scan(blueprint_dir, include_subdirs=True).ecosystems
@@ -146,6 +150,14 @@ def info(
     if manifest["recommended_addons"]:
         console.print(
             f"[bold]Recommended add-ons:[/bold] {', '.join(manifest['recommended_addons'])}"
+        )
+    if manifest["custom_addons"]:
+        console.print(
+            "[bold]Template add-ons:[/bold] "
+            + ", ".join(
+                f"{key} [dim]({info['cmd']})[/dim]"
+                for key, info in manifest["custom_addons"].items()
+            )
         )
     if manifest["supported_addons"] is not None:
         console.print(

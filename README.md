@@ -49,6 +49,10 @@ You never need a manifest. cast reads a template's description from its own `pac
   "addons": {
     "recommended": ["tailwind", "shadcn"], // pre-checked in the add-on picker
     "supported": ["tailwind", "shadcn", "prisma"], // limits built-ins shown; omit to show all
+    "custom": {
+      // ships with the template — anyone who installs it gets this add-on
+      "seed-db": { "label": "Seed database", "cmd": "npm run seed" },
+    },
   },
 
   // replaces automatic install detection (git init still always runs);
@@ -59,3 +63,7 @@ You never need a manifest. cast reads a template's description from its own `pac
   "docs": ["https://nextjs.org/docs"],
 }
 ```
+
+## Sharing templates
+
+A template is just a repo. Push it to GitHub and anyone can install it — `cast add nextjs https://github.com/you/your-starter` — with its description, recommended add-ons, docs links, and custom add-ons riding along in `cast.json`. Tag your repo with the `cast-template` topic so others can find it, and browse that topic to find theirs. Add-on commands always print in full before they run.

@@ -66,6 +66,22 @@ def test_info_json_reports_included_addons(make_template):
     assert json.loads(result.output)["included_addons"] == ["tailwind"]
 
 
+def test_init_runs_template_shipped_addon(make_template):
+    make_template(
+        "demo",
+        {"a.txt": "x"},
+        manifest={
+            "post_init": [],
+            "addons": {
+                "custom": {"marker": {"label": "Marker", "cmd": "echo ran > addon.txt"}}
+            },
+        },
+    )
+    result = runner.invoke(app, ["init", "myapp", "demo", "--addons", "marker"])
+    assert result.exit_code == 0
+    assert (Path.cwd() / "myapp" / "addon.txt").read_text().strip() == "ran"
+
+
 def test_init_skips_addon_when_stack_does_not_fit(make_template):
     # tailwind is a node add-on; this template has no node project anywhere
     make_template("demo", {"main.py": "print('hi')"}, manifest={"post_init": []})

@@ -34,12 +34,24 @@ def load_manifest(template_dir: Path) -> dict:
     supported = addons.get("supported")
     post_init = raw.get("post_init")
 
+    # add-ons defined by the template itself — they travel with the repo,
+    # so installing a template also installs its add-ons
+    custom_addons: dict[str, dict] = {}
+    raw_custom = addons.get("custom") if isinstance(addons.get("custom"), dict) else {}
+    for key, info in raw_custom.items():
+        if isinstance(info, dict) and str(info.get("cmd") or "").strip():
+            custom_addons[str(key)] = {
+                "label": str(info.get("label") or key),
+                "cmd": str(info["cmd"]).strip(),
+            }
+
     return {
         # authored description wins; otherwise the template describes itself
         # via its own package.json / pyproject.toml / Cargo.toml metadata
         "description": str(raw.get("description") or "")
         or project_description(template_dir),
         "recommended_addons": list(addons.get("recommended") or []),
+        "custom_addons": custom_addons,
         # None means "no filter" — distinct from an explicit empty list
         "supported_addons": list(supported) if isinstance(supported, list) else None,
         # None means "use sentinel detection" — distinct from explicit []

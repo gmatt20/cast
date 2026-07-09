@@ -5,6 +5,7 @@ from cast.manifest import load_manifest
 EMPTY = {
     "description": "",
     "recommended_addons": [],
+    "custom_addons": {},
     "supported_addons": None,
     "post_init": None,
     "docs": [],
@@ -69,6 +70,28 @@ def test_wrong_types_are_normalized(tmp_path):
 def test_empty_post_init_list_is_preserved(tmp_path):
     write_manifest(tmp_path, json.dumps({"post_init": []}))
     assert load_manifest(tmp_path)["post_init"] == []
+
+
+def test_template_custom_addons_are_normalized(tmp_path):
+    write_manifest(
+        tmp_path,
+        json.dumps(
+            {
+                "addons": {
+                    "custom": {
+                        "seed-db": {"label": "Seed database", "cmd": "npm run seed"},
+                        "bare": {"cmd": " npx thing init "},
+                        "no-cmd": {"label": "Broken"},
+                        "not-a-dict": "npm run x",
+                    }
+                }
+            }
+        ),
+    )
+    assert load_manifest(tmp_path)["custom_addons"] == {
+        "seed-db": {"label": "Seed database", "cmd": "npm run seed"},
+        "bare": {"label": "bare", "cmd": "npx thing init"},
+    }
 
 
 def test_description_falls_back_to_project_metadata(tmp_path):
