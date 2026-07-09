@@ -117,7 +117,7 @@ def info(
 
     manifest = load_manifest(blueprint_dir)
     included = sorted(detect_present_addons(blueprint_dir))
-    inventory = scan(blueprint_dir)
+    inventory = scan(blueprint_dir, include_subdirs=True)
     stack = {
         "ecosystems": sorted(inventory.ecosystems),
         "package_managers": inventory.package_managers,

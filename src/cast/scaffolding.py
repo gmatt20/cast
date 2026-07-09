@@ -8,7 +8,7 @@ from rich.console import Console
 from rich.panel import Panel
 
 from .constants import BUILTIN_ADDONS, MANIFEST_FILE, TEMPLATES_DIR
-from .inventory import has_python_manifest, install_commands, scan
+from .inventory import has_python_manifest, install_commands, project_dirs, scan
 from .manifest import load_manifest
 from .templates import ensure_templates_dir
 
@@ -105,15 +105,16 @@ def detect_present_addons(project_dir: Path) -> set[str]:
     """Built-in add-on keys already satisfied by a template or project.
 
     Checks declared dependencies across every recognized ecosystem plus
-    well-known config files, so e.g. a Next.js template that ships
-    Tailwind isn't offered Tailwind again.
+    well-known config files — in the project root and its immediate
+    subdirectories, so a fullstack template's frontend/ counts too.
     """
-    deps = scan(project_dir).deps
+    deps = scan(project_dir, include_subdirs=True).deps
+    dirs = project_dirs(project_dir)
     present = set()
     for key, info in BUILTIN_ADDONS.items():
         if deps & set(info.get("detect", ())):
             present.add(key)
-        elif any((project_dir / f).exists() for f in info.get("detect_files", ())):
+        elif any((d / f).exists() for d in dirs for f in info.get("detect_files", ())):
             present.add(key)
     return present
 
@@ -200,14 +201,13 @@ def run_post_init(target_dir: Path, commands: list[str] | None = None):
             _run_step(target_dir, cmd)
         return
 
-    SKIP_DIRS = {"node_modules", ".venv", ".git", "__pycache__", "dist", "build"}
-    subdirs = [d for d in target_dir.iterdir() if d.is_dir() and d.name not in SKIP_DIRS]
+    dirs = project_dirs(target_dir)
 
     # If any subdir has its own Python project, skip root-level Python install
     # to avoid misinterpreting monorepo config files as installable packages
-    subdirs_have_python = any(has_python_manifest(d) for d in subdirs)
+    subdirs_have_python = any(has_python_manifest(d) for d in dirs[1:])
 
-    for search_dir in [target_dir] + subdirs:
+    for search_dir in dirs:
         include_python = not (search_dir == target_dir and subdirs_have_python)
         for cmd in install_commands(search_dir, include_python=include_python):
             _run_step(search_dir, cmd)

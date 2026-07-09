@@ -131,3 +131,35 @@ def test_install_plain_python_gets_a_venv(tmp_path):
 def test_install_python_skipped_when_excluded(tmp_path):
     (tmp_path / "requirements.txt").write_text("flask\n")
     assert install_commands(tmp_path, include_python=False) == []
+
+
+def _make_fullstack(tmp_path):
+    frontend = tmp_path / "frontend"
+    backend = tmp_path / "backend"
+    frontend.mkdir()
+    backend.mkdir()
+    (frontend / "package.json").write_text(
+        '{"dependencies": {"next": "15.0.0"}, "devDependencies": {"tailwindcss": "^4"}}'
+    )
+    (frontend / "pnpm-lock.yaml").write_text("")
+    (backend / "go.mod").write_text(
+        "module example.com/api\n\nrequire github.com/gin-gonic/gin v1.10.0\n"
+    )
+    (tmp_path / "node_modules").mkdir()
+    (tmp_path / "node_modules" / "package.json").write_text(
+        '{"dependencies": {"left-pad": "1.0.0"}}'
+    )
+
+
+def test_scan_with_subdirs_sees_the_whole_stack(tmp_path):
+    _make_fullstack(tmp_path)
+    inv = scan(tmp_path, include_subdirs=True)
+    assert inv.ecosystems == {"node", "go"}
+    assert inv.deps == {"next", "tailwindcss", "github.com/gin-gonic/gin"}
+    assert inv.package_managers == {"node": "pnpm", "go": "go"}
+    assert scan(tmp_path).ecosystems == set()  # shallow scan unchanged
+
+
+def test_scan_with_subdirs_ignores_vendored_dirs(tmp_path):
+    _make_fullstack(tmp_path)
+    assert "left-pad" not in scan(tmp_path, include_subdirs=True).deps

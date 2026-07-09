@@ -132,6 +132,16 @@ def test_detect_present_addons_handles_bad_package_json(tmp_path):
     assert detect_present_addons(tmp_path) == set()
 
 
+def test_detect_present_addons_sees_subdirs(tmp_path):
+    frontend = tmp_path / "frontend"
+    frontend.mkdir()
+    (frontend / "package.json").write_text(
+        '{"devDependencies": {"tailwindcss": "^4.0.0"}}'
+    )
+    (frontend / "components.json").write_text("{}")
+    assert detect_present_addons(tmp_path) == {"tailwind", "shadcn"}
+
+
 def test_detect_present_addons_works_across_ecosystems(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "cast.scaffolding.BUILTIN_ADDONS",
