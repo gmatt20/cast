@@ -27,15 +27,15 @@ cast remove nextjs          # delete a template
 cast starter                # install the bundled starter templates
 ```
 
-`init` is fully scriptable: `--var KEY=VALUE` sets template variables without prompting, `--addons tailwind,prisma` runs add-ons, and `--open` launches your editor.
+`init` is fully scriptable: `--addons tailwind,prisma` runs add-ons and `--open` launches your editor.
 
 ### Works with AI coding agents
 
-Every command runs headless, so agents like Claude Code can drive `cast` directly: discover templates with `cast list --json`, inspect a template's variables and add-ons with `cast info <template> --json`, then scaffold with `cast init <name> <template> --var KEY=VALUE --addons ...`. No plugin needed — the CLI is the integration.
+Every command runs headless, so agents like Claude Code can drive `cast` directly: discover templates with `cast list --json`, inspect a template's stack and add-ons with `cast info <template> --json`, then scaffold with `cast init <name> <template> --addons ...`. No plugin needed — the CLI is the integration.
 
 New here? Just run `cast` — on first run it offers to install two starter templates: `starter`, a dependency-free mini site whose README explains how templating works, and `web`, a minimal Vite app. Scaffold one and you've seen the whole workflow.
 
-Templates live in `~/.project_templates`. When scaffolding, files are rendered with Jinja2 (`{{ project_name }}` is available), `git init` runs automatically, and dependency installs (`npm install`, `pip install`, `cargo build`, …) are detected and run for you.
+Templates live in `~/.project_templates`. Scaffolding copies your template byte-for-byte — what you saved is exactly what you get. `git init` runs automatically, and dependency installs are detected and run for you using the package manager the template was built with (`pnpm install`, `uv sync`, `cargo build`, …), in the project root and its subfolders — fullstack templates with a `frontend/` and `backend/` just work.
 
 ## Template manifest (`cast.json`)
 
@@ -45,11 +45,6 @@ Optionally drop a `cast.json` at the root of a template to customize scaffolding
 {
   // shown in the template picker and `cast list`
   "description": "Next.js 15 + App Router starter",
-
-  // prompted at init; every value is available to Jinja, e.g. {{ db_name }}
-  "variables": [
-    { "name": "db_name", "prompt": "Database name", "default": "app_db" },
-  ],
 
   "addons": {
     "recommended": ["tailwind", "shadcn"], // pre-checked in the add-on picker
@@ -64,5 +59,3 @@ Optionally drop a `cast.json` at the root of a template to customize scaffolding
   "docs": ["https://nextjs.org/docs"],
 }
 ```
-
-Without a TTY (scripts, CI), variables fall back to their defaults instead of prompting.

@@ -8,38 +8,12 @@ from cast.commands import app
 runner = CliRunner()
 
 
-def test_init_var_overrides_render(make_template):
-    make_template(
-        "demo",
-        {"README.md": "# {{ project_name }} on {{ db }}"},
-        manifest={"variables": [{"name": "db", "default": "app"}]},
-    )
-    result = runner.invoke(app, ["init", "myapp", "demo", "--var", "db=postgres"])
+def test_init_copies_template(make_template):
+    make_template("demo", {"README.md": "# hello", "src/app.py": "print('hi')"})
+    result = runner.invoke(app, ["init", "myapp", "demo"])
     assert result.exit_code == 0
-    assert (Path.cwd() / "myapp" / "README.md").read_text() == "# myapp on postgres"
-
-
-def test_init_unset_vars_fall_back_to_defaults(make_template):
-    make_template(
-        "demo",
-        {"a.txt": "{{ db }}/{{ port }}"},
-        manifest={
-            "variables": [
-                {"name": "db", "default": "app"},
-                {"name": "port", "default": "3000"},
-            ]
-        },
-    )
-    result = runner.invoke(app, ["init", "myapp", "demo", "--var", "db=pg"])
-    assert result.exit_code == 0
-    assert (Path.cwd() / "myapp" / "a.txt").read_text() == "pg/3000"
-
-
-def test_init_malformed_var_fails_cleanly(make_template):
-    make_template("demo", {"a.txt": "x"})
-    result = runner.invoke(app, ["init", "myapp", "demo", "--var", "nodelimiter"])
-    assert result.exit_code == 1
-    assert not (Path.cwd() / "myapp").exists()
+    assert (Path.cwd() / "myapp" / "README.md").read_text() == "# hello"
+    assert (Path.cwd() / "myapp" / "src" / "app.py").read_text() == "print('hi')"
 
 
 def test_init_unknown_addon_fails_before_scaffolding(make_template):
@@ -125,7 +99,6 @@ def test_info_json_exposes_manifest(make_template):
         {"a.txt": "x"},
         manifest={
             "description": "A demo",
-            "variables": [{"name": "db", "prompt": "DB?", "default": "app"}],
             "addons": {"recommended": ["tailwind"]},
             "docs": ["https://example.com"],
         },
@@ -134,7 +107,7 @@ def test_info_json_exposes_manifest(make_template):
     assert result.exit_code == 0
     data = json.loads(result.output)
     assert data["name"] == "demo"
-    assert data["variables"] == [{"name": "db", "prompt": "DB?", "default": "app"}]
+    assert data["recommended_addons"] == ["tailwind"]
     assert data["supported_addons"] is None
     assert data["docs"] == ["https://example.com"]
 

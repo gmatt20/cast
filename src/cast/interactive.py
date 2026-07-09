@@ -9,7 +9,7 @@ from .commands import add, remove
 from .config import load_config, save_config
 from .constants import BUILTIN_ADDONS, TEMPLATES_DIR
 from .editor import open_in_editor, pick_editor_interactive
-from .manifest import load_manifest, prompt_variables
+from .manifest import load_manifest
 from .scaffolding import detect_present_addons, run_addons, scaffold_project
 from .templates import clone_from_git, get_templates, install_starters
 from .theme import Q_STYLE
@@ -300,7 +300,6 @@ def run_create_project() -> tuple[str, Created | None]:
         return "menu", None
 
     manifest = load_manifest(TEMPLATES_DIR / template_choice)
-    variables = prompt_variables(manifest)
 
     config = load_config()
     custom = config.get("custom_addons", {})
@@ -345,7 +344,7 @@ def run_create_project() -> tuple[str, Created | None]:
         ).ask() or []
         console.print()
 
-    if scaffold_project(name, template_choice, variables, manifest) is None:
+    if scaffold_project(name, template_choice, manifest) is None:
         return "menu", None
     created: Created = (name, Path.cwd() / name, manifest["docs"])
     run_addons(Path.cwd() / name, selected_cmds)

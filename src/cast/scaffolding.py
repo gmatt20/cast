@@ -2,7 +2,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from jinja2 import Template
 from rich import box
 from rich.console import Console
 from rich.panel import Panel
@@ -14,17 +13,13 @@ from .templates import ensure_templates_dir
 
 console = Console()
 
-# Extensions that are copied verbatim instead of rendered through Jinja
-CONFIG_EXTENSIONS = {".json", ".mjs", ".ts", ".tsx", ".js", ".jsx", ".css", ".svg"}
-
 
 def scaffold_project(
     name: str,
     template_name: str,
-    variables: dict | None = None,
     manifest: dict | None = None,
 ) -> Path | None:
-    """Copy and render a template into ./name, then run post-init.
+    """Copy a template into ./name byte-for-byte, then run post-init.
 
     Returns the project directory, or None if the template doesn't exist.
     """
@@ -40,14 +35,10 @@ def scaffold_project(
 
     if manifest is None:
         manifest = load_manifest(blueprint_dir)
-    context = {"project_name": name, **(variables or {})}
 
     target_dir.mkdir(parents=True, exist_ok=True)
 
-    rendered_count = 0
-    copied_count = 0
-    raw_copies: list[str] = []
-
+    copied = 0
     with console.status(f"[bold green]Scaffolding '{name}'...[/bold green]"):
         for blueprint_file in blueprint_dir.rglob("*"):
             relative_path = blueprint_file.relative_to(blueprint_dir)
@@ -61,36 +52,10 @@ def scaffold_project(
             if blueprint_file.is_file():
                 new_file_path = target_dir / relative_path
                 new_file_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(blueprint_file, new_file_path)
+                copied += 1
 
-                if relative_path.suffix in CONFIG_EXTENSIONS:
-                    shutil.copy2(blueprint_file, new_file_path)
-                    copied_count += 1
-                    continue
-                try:
-                    content = blueprint_file.read_text(encoding="utf-8")
-                except (UnicodeDecodeError, OSError):
-                    # binary (images, fonts, ...) — copying is the job, not a warning
-                    shutil.copy2(blueprint_file, new_file_path)
-                    copied_count += 1
-                    continue
-                try:
-                    rendered = Template(content).render(**context)
-                    new_file_path.write_text(rendered, encoding="utf-8")
-                    rendered_count += 1
-                except Exception:
-                    shutil.copy2(blueprint_file, new_file_path)
-                    raw_copies.append(str(relative_path))
-
-    total = rendered_count + copied_count + len(raw_copies)
-    console.print(
-        f"  [green]✓[/green] {total} files "
-        f"[dim]({rendered_count} rendered, {copied_count + len(raw_copies)} copied)[/dim]"
-    )
-    # raw copies are the only per-file lines worth reading — they may need attention
-    for path in raw_copies:
-        console.print(
-            f"  [yellow]⚠ raw copy[/yellow] {path} [dim](couldn't render; copied unchanged)[/dim]"
-        )
+    console.print(f"  [green]✓[/green] {copied} files copied")
 
     run_post_init(target_dir, manifest["post_init"])
 

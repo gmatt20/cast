@@ -1,12 +1,8 @@
 {
   "description": "Tiny dependency-free site that teaches how cast templates work",
-  "variables": [
-    { "name": "author", "prompt": "Author name", "default": "you" },
-    { "name": "tagline", "prompt": "Project tagline", "default": "Built with cast" }
-  ],
   "addons": { "supported": [] },
   "post_init": [],
   "docs": [
-    "https://jinja.palletsprojects.com/en/stable/templates/"
+    "https://pypi.org/project/cast-by-matt/"
   ]
 }

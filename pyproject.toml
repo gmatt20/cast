@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cast-by-matt"
-version = "0.1.2"
+version = "0.2.0"
 description = "Spin up projects in seconds — clone your own repos as templates, layer on add-ons, and land in your editor."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -19,7 +19,6 @@ classifiers = [
     "Topic :: Software Development :: Code Generators",
 ]
 dependencies = [
-    "jinja2>=3.1",
     "questionary>=2.0",
     "rich>=13.0",
     "typer>=0.12",

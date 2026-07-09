@@ -37,16 +37,13 @@ def test_starter_template_scaffolds_without_installs(templates_dir):
     assert manifest["post_init"] == []
     assert manifest["supported_addons"] == []
 
-    target = scaffold_project(
-        "demo", "starter", {"author": "Ada", "tagline": "Hello"}, manifest
-    )
-    readme = (target / "README.md").read_text()
-    assert "# demo" in readme
-    assert "Ada" in readme
+    target = scaffold_project("demo", "starter", manifest)
+    assert (target / "README.md").exists()
     assert not (target / "cast.json").exists()
-    # verbatim css keeps its braces, rendered html gets the project name
-    assert "{" in (target / "styles.css").read_text()
-    assert "<title>demo</title>" in (target / "index.html").read_text()
+    # files arrive byte-identical to the bundled template
+    assert (target / "index.html").read_bytes() == (
+        STARTERS_DIR / "starter" / "index.html"
+    ).read_bytes()
 
 
 def test_web_starter_manifest_uses_auto_detection():

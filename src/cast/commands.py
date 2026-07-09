@@ -3,15 +3,13 @@ import shutil
 from pathlib import Path
 
 import typer
-from rich import box
 from rich.console import Console
-from rich.table import Table
 
 from .config import load_config
 from .constants import BUILTIN_ADDONS, IGNORE_PATTERNS, TEMPLATES_DIR
 from .editor import open_in_editor
 from .inventory import scan
-from .manifest import load_manifest, prompt_variables
+from .manifest import load_manifest
 from .scaffolding import detect_present_addons, run_addons, scaffold_project
 from .templates import ensure_templates_dir, get_templates, install_starters
 
@@ -21,7 +19,7 @@ app = typer.Typer(
         "Scaffold projects in seconds from your own templates. "
         "Run `cast` with no arguments for the interactive menu; every command "
         "also works headless for scripts and AI agents (use `list --json` "
-        "and `info --json` to discover templates, then `init` with --var/--addons)."
+        "and `info --json` to discover templates, then `init` with --addons)."
     )
 )
 
@@ -30,12 +28,6 @@ app = typer.Typer(
 def init(
     name: str,
     template_name: str,
-    var: list[str] = typer.Option(
-        [],
-        "--var",
-        help="Set a template variable as KEY=VALUE (repeatable). "
-        "Unset variables are prompted, or fall back to their defaults without a TTY.",
-    ),
     addons: str = typer.Option(
         "",
         "--addons",
@@ -53,14 +45,6 @@ def init(
             f"[red]Error:[/red] Template '[bold]{template_name}[/bold]' not found."
         )
         raise typer.Exit(code=1)
-
-    overrides: dict[str, str] = {}
-    for item in var:
-        key, sep, value = item.partition("=")
-        if not sep or not key.strip():
-            console.print(f"[red]Error:[/red] --var expects KEY=VALUE, got '{item}'.")
-            raise typer.Exit(code=1)
-        overrides[key.strip()] = value
 
     manifest = load_manifest(blueprint_dir)
 
@@ -91,8 +75,7 @@ def init(
                 continue
             addon_cmds.append(available[key]["cmd"])
 
-    variables = prompt_variables(manifest, overrides)
-    target_dir = scaffold_project(name, template_name, variables, manifest)
+    target_dir = scaffold_project(name, template_name, manifest)
     if target_dir is None:
         raise typer.Exit(code=1)
     run_addons(target_dir, addon_cmds)
@@ -146,15 +129,6 @@ def info(
             for eco in sorted(inventory.ecosystems)
         ]
         console.print(f"  [bold]Stack:[/bold] {', '.join(parts)}")
-
-    if manifest["variables"]:
-        table = Table(title="Variables", box=box.SIMPLE_HEAVY)
-        table.add_column("Name", style="bold")
-        table.add_column("Prompt", style="dim")
-        table.add_column("Default")
-        for v in manifest["variables"]:
-            table.add_row(v["name"], str(v.get("prompt", "")), str(v.get("default", "")))
-        console.print(table)
 
     if included:
         console.print(

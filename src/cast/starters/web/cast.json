@@ -1,8 +1,5 @@
 {
   "description": "Minimal Vite web app — npm install runs automatically",
-  "variables": [
-    { "name": "tagline", "prompt": "Page tagline", "default": "Vite, scaffolded in seconds" }
-  ],
   "addons": { "recommended": ["tailwind"] },
   "docs": [
     "https://vite.dev/guide/"

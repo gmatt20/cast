@@ -9,17 +9,19 @@ from cast.scaffolding import (
 )
 
 
-def test_renders_project_name_and_variables(make_template):
-    make_template("demo", {"README.md": "# {{ project_name }} on {{ db }}"})
-    target = scaffold_project("myapp", "demo", {"db": "postgres"})
-    assert target == Path.cwd() / "myapp"
-    assert (target / "README.md").read_text() == "# myapp on postgres"
-
-
-def test_config_extensions_are_copied_verbatim(make_template):
-    make_template("demo", {"config.json": '{"name": "{{ project_name }}"}'})
+def test_files_are_copied_byte_for_byte(make_template):
+    make_template("demo", {"README.md": "# hello", "config.json": '{"a": 1}'})
     target = scaffold_project("myapp", "demo")
-    assert (target / "config.json").read_text() == '{"name": "{{ project_name }}"}'
+    assert target == Path.cwd() / "myapp"
+    assert (target / "README.md").read_text() == "# hello"
+    assert (target / "config.json").read_text() == '{"a": 1}'
+
+
+def test_curly_braces_survive_untouched(make_template):
+    # template syntax from other tools must never be interpreted
+    make_template("demo", {"chart.yaml": "name: {{ .Release.Name }}"})
+    target = scaffold_project("myapp", "demo")
+    assert (target / "chart.yaml").read_text() == "name: {{ .Release.Name }}"
 
 
 def test_manifest_is_not_copied_into_project(make_template):
@@ -98,19 +100,12 @@ def test_missing_tool_is_skipped_not_fatal(make_template, monkeypatch):
     assert (target / "a.txt").exists()
 
 
-def test_unrenderable_file_falls_back_to_raw_copy(make_template):
-    make_template("demo", {"weird.txt": "{{ unclosed"})
-    target = scaffold_project("myapp", "demo")
-    assert (target / "weird.txt").read_text() == "{{ unclosed"
-
-
-def test_binary_files_copied_silently(make_template, capsys):
+def test_binary_files_copied_intact(make_template):
     png = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
     tdir = make_template("demo", {"a.txt": "hi"})
     (tdir / "logo.png").write_bytes(png)
     target = scaffold_project("myapp", "demo")
     assert (target / "logo.png").read_bytes() == png
-    assert "raw copy" not in capsys.readouterr().out
 
 
 def test_run_addons_skips_node_cmds_without_package_json(tmp_path):
