@@ -1,5 +1,11 @@
 import shutil
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+
+try:
+    VERSION = version("cast-by-matt")
+except PackageNotFoundError:  # running from a checkout without an install
+    VERSION = "dev"
 
 TEMPLATES_DIR = Path.home() / ".project_templates"
 CONFIG_FILE = TEMPLATES_DIR / "config.json"

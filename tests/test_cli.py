@@ -94,7 +94,9 @@ def test_init_skips_addon_when_stack_does_not_fit(make_template):
 def test_list_json_infers_description_from_package_json(make_template):
     make_template("demo", {"package.json": '{"description": "From pkg"}'})
     result = runner.invoke(app, ["list", "--json"])
-    assert json.loads(result.output) == [{"name": "demo", "description": "From pkg"}]
+    assert json.loads(result.output) == [
+        {"name": "demo", "description": "From pkg", "stack": ["node"]}
+    ]
 
 
 def test_info_json_reports_stack(make_template):
@@ -119,8 +121,8 @@ def test_list_json(make_template):
     result = runner.invoke(app, ["list", "--json"])
     assert result.exit_code == 0
     assert json.loads(result.output) == [
-        {"name": "bare", "description": ""},
-        {"name": "demo", "description": "A demo"},
+        {"name": "bare", "description": "", "stack": []},
+        {"name": "demo", "description": "A demo", "stack": []},
     ]
 
 

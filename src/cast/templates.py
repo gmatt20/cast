@@ -21,6 +21,21 @@ def get_templates() -> list[str]:
     return sorted(d.name for d in TEMPLATES_DIR.iterdir() if d.is_dir())
 
 
+def template_rows() -> list[tuple[str, str, str]]:
+    """(name, stack, description) for every saved template — the one
+    listing format both the CLI and the interactive menu render."""
+    from .inventory import scan
+    from .manifest import load_manifest
+
+    rows = []
+    for name in get_templates():
+        template_dir = TEMPLATES_DIR / name
+        ecosystems = scan(template_dir, include_subdirs=True).ecosystems
+        stack = "·".join(sorted(ecosystems))
+        rows.append((name, stack, load_manifest(template_dir)["description"]))
+    return rows
+
+
 def get_starters() -> list[str]:
     """Names of the starter templates bundled inside the package."""
     if not STARTERS_DIR.exists():

@@ -6,12 +6,12 @@ import typer
 from rich.console import Console
 
 from .config import load_config
-from .constants import BUILTIN_ADDONS, IGNORE_PATTERNS, TEMPLATES_DIR
+from .constants import BUILTIN_ADDONS, IGNORE_PATTERNS, TEMPLATES_DIR, VERSION
 from .editor import open_in_editor
 from .inventory import scan
 from .manifest import load_manifest
 from .scaffolding import detect_present_addons, run_addons, scaffold_project
-from .templates import ensure_templates_dir, get_templates, install_starters
+from .templates import ensure_templates_dir, install_starters, template_rows
 
 console = Console()
 app = typer.Typer(
@@ -22,6 +22,25 @@ app = typer.Typer(
         "and `info --json` to discover templates, then `init` with --addons)."
     )
 )
+
+
+def _show_version(value: bool):
+    if value:
+        print(f"cast {VERSION}")
+        raise typer.Exit()
+
+
+@app.callback()
+def _main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=_show_version,
+        is_eager=True,
+        help="Show the version and exit.",
+    ),
+):
+    pass
 
 
 @app.command()
@@ -182,32 +201,37 @@ def list_templates(
     ),
 ):
     """List all available templates."""
-    templates = get_templates()
+    rows = template_rows()
     if as_json:
         print(
             json.dumps(
                 [
                     {
-                        "name": t,
-                        "description": load_manifest(TEMPLATES_DIR / t)["description"],
+                        "name": name,
+                        "description": desc,
+                        "stack": sorted(stack.split("·")) if stack else [],
                     }
-                    for t in templates
+                    for name, stack, desc in rows
                 ],
                 indent=2,
             )
         )
         return
-    if not templates:
+    if not rows:
         console.print(
             "[yellow]No templates found.[/yellow] Add one with [bold]add[/bold]."
         )
         return
 
-    width = max(len(t) for t in templates)
+    width = max(len(name) for name, _, _ in rows)
+    stack_width = max(len(stack) for _, stack, _ in rows)
     console.print()
-    for t in templates:
-        desc = load_manifest(TEMPLATES_DIR / t)["description"] or ""
-        console.print(f"  [bold cyan]{t:<{width}}[/bold cyan]  [dim]{desc}[/dim]")
+    for name, stack, desc in rows:
+        console.print(
+            f"  [bold cyan]{name:<{width}}[/bold cyan]"
+            f"  [blue]{stack:<{stack_width}}[/blue]"
+            f"  [dim]{desc}[/dim]"
+        )
     console.print()
 
 

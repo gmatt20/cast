@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -60,6 +61,10 @@ def scaffold_project(
     run_post_init(target_dir, manifest["post_init"])
 
     body = f"[bold green]Project '{name}' is ready![/bold green]\n[dim]{target_dir}[/dim]"
+    steps = _next_steps(name, target_dir)
+    body += "\n\n[bold]Next steps[/bold]\n" + "\n".join(
+        f"  [cyan]{step}[/cyan]" for step in steps
+    )
     if manifest["docs"]:
         body += "\n\n[bold]Docs[/bold]\n" + "\n".join(
             f"  [link={url}]{url}[/link]" for url in manifest["docs"]
@@ -70,6 +75,31 @@ def scaffold_project(
 
 def _is_node_cmd(cmd: str) -> bool:
     return cmd.split()[0] in {"npx", "npm", "pnpm", "yarn", "bun", "bunx"}
+
+
+def _next_steps(name: str, target_dir: Path) -> list[str]:
+    """What to type next: cd in, then the project's own dev command if it
+    declares one (using the same package manager the installs used)."""
+    for directory in project_dirs(target_dir):
+        package_json = directory / "package.json"
+        if not package_json.is_file():
+            continue
+        try:
+            scripts = json.loads(package_json.read_text(encoding="utf-8")).get(
+                "scripts", {}
+            )
+        except Exception:
+            scripts = {}
+        script = next((s for s in ("dev", "start") if s in scripts), None)
+        if script:
+            rel = name if directory == target_dir else f"{name}/{directory.name}"
+            manager = scan(directory).package_managers.get("node", "npm")
+            return [f"cd {rel}", f"{manager} run {script}"]
+
+    steps = [f"cd {name}"]
+    if (target_dir / ".venv").is_dir():
+        steps.append("source .venv/bin/activate")
+    return steps
 
 
 def detect_present_addons(project_dir: Path) -> set[str]:
@@ -108,7 +138,7 @@ def run_addons(target_dir: Path, addon_cmds: list[str]):
             )
             skipped.append(cmd)
             continue
-        console.rule(f"[bold blue]{cmd}[/bold blue]")
+        console.print(f"\n[bold blue]▶[/bold blue] [bold]{cmd}[/bold]")
         result = subprocess.run(cmd, cwd=target_dir, shell=True)
         if result.returncode == 0:
             console.print(f"  [green]✓[/green] {cmd}")

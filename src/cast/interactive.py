@@ -7,12 +7,12 @@ from rich.panel import Panel
 
 from .commands import add, remove
 from .config import load_config, save_config
-from .constants import BUILTIN_ADDONS, TEMPLATES_DIR
+from .constants import BUILTIN_ADDONS, TEMPLATES_DIR, VERSION
 from .editor import open_in_editor, pick_editor_interactive
 from .inventory import scan
 from .manifest import load_manifest
 from .scaffolding import detect_present_addons, run_addons, scaffold_project
-from .templates import clone_from_git, get_templates, install_starters
+from .templates import clone_from_git, get_templates, install_starters, template_rows
 from .theme import Q_STYLE
 
 console = Console()
@@ -24,7 +24,7 @@ def draw_header():
     console.clear()
     console.print()
     console.rule(
-        "[bold blue]cast[/bold blue] [dim]spin up projects in seconds[/dim]",
+        f"[bold blue]cast[/bold blue] [dim]spin up projects in seconds · v{VERSION}[/dim]",
         style="blue",
     )
     console.print()
@@ -59,15 +59,19 @@ def run_template_management():
 
         if action == "list":
             draw_header()
-            templates = get_templates()
-            if not templates:
+            rows = template_rows()
+            if not rows:
                 console.print("[yellow]No templates found.[/yellow] Add one first.")
             else:
-                width = max(len(t) for t in templates)
+                width = max(len(name) for name, _, _ in rows)
+                stack_width = max(len(stack) for _, stack, _ in rows)
                 console.print()
-                for t in templates:
-                    desc = load_manifest(TEMPLATES_DIR / t)["description"] or ""
-                    console.print(f"  [bold cyan]{t:<{width}}[/bold cyan]  [dim]{desc}[/dim]")
+                for name, stack, desc in rows:
+                    console.print(
+                        f"  [bold cyan]{name:<{width}}[/bold cyan]"
+                        f"  [blue]{stack:<{stack_width}}[/blue]"
+                        f"  [dim]{desc}[/dim]"
+                    )
                 console.print()
             pause()
 
