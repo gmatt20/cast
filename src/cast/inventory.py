@@ -259,6 +259,12 @@ def _runnable(preferred: str, default: str) -> str:
     return preferred
 
 
+def _project_python() -> str:
+    """The user's own python3 from PATH. cast's interpreter is the last
+    resort only — under pipx that's a private venv the user never chose."""
+    return shutil.which("python3") or shutil.which("python") or sys.executable
+
+
 def install_commands(project_dir: Path, include_python: bool = True) -> list[list[str]]:
     """Ready-to-run install commands for one directory, lockfile-aware."""
     inv = scan(project_dir)
@@ -280,7 +286,7 @@ def install_commands(project_dir: Path, include_python: bool = True) -> list[lis
             has_requirements = (project_dir / "requirements.txt").is_file()
             has_pyproject = (project_dir / "pyproject.toml").is_file()
             if has_requirements or has_pyproject:
-                cmds.append([sys.executable, "-m", "venv", ".venv"])
+                cmds.append([_project_python(), "-m", "venv", ".venv"])
                 bin_dir = "Scripts" if sys.platform == "win32" else "bin"
                 pip = str(project_dir / ".venv" / bin_dir / "pip")
                 if has_requirements:

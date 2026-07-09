@@ -65,15 +65,21 @@ def scaffold_project(
                 if relative_path.suffix in CONFIG_EXTENSIONS:
                     shutil.copy2(blueprint_file, new_file_path)
                     copied_count += 1
-                else:
-                    try:
-                        content = blueprint_file.read_text(encoding="utf-8")
-                        rendered = Template(content).render(**context)
-                        new_file_path.write_text(rendered, encoding="utf-8")
-                        rendered_count += 1
-                    except Exception:
-                        shutil.copy2(blueprint_file, new_file_path)
-                        raw_copies.append(str(relative_path))
+                    continue
+                try:
+                    content = blueprint_file.read_text(encoding="utf-8")
+                except (UnicodeDecodeError, OSError):
+                    # binary (images, fonts, ...) — copying is the job, not a warning
+                    shutil.copy2(blueprint_file, new_file_path)
+                    copied_count += 1
+                    continue
+                try:
+                    rendered = Template(content).render(**context)
+                    new_file_path.write_text(rendered, encoding="utf-8")
+                    rendered_count += 1
+                except Exception:
+                    shutil.copy2(blueprint_file, new_file_path)
+                    raw_copies.append(str(relative_path))
 
     total = rendered_count + copied_count + len(raw_copies)
     console.print(

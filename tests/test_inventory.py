@@ -123,9 +123,25 @@ def test_install_python_uses_uv_when_locked(tmp_path, monkeypatch):
 def test_install_plain_python_gets_a_venv(tmp_path):
     (tmp_path / "requirements.txt").write_text("flask\n")
     cmds = install_commands(tmp_path)
-    assert cmds[0] == [sys.executable, "-m", "venv", ".venv"]
+    assert cmds[0][1:] == ["-m", "venv", ".venv"]
     assert cmds[1][1:] == ["install", "-r", "requirements.txt"]
     assert ".venv" in cmds[1][0]
+
+
+def test_venv_uses_path_python_not_casts_own(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "cast.inventory.shutil.which",
+        lambda name: "/usr/local/bin/python3" if name == "python3" else None,
+    )
+    (tmp_path / "requirements.txt").write_text("flask\n")
+    cmds = install_commands(tmp_path)
+    assert cmds[0] == ["/usr/local/bin/python3", "-m", "venv", ".venv"]
+
+
+def test_venv_falls_back_to_own_interpreter(tmp_path, monkeypatch):
+    monkeypatch.setattr("cast.inventory.shutil.which", lambda name: None)
+    (tmp_path / "requirements.txt").write_text("flask\n")
+    assert install_commands(tmp_path)[0] == [sys.executable, "-m", "venv", ".venv"]
 
 
 def test_install_python_skipped_when_excluded(tmp_path):

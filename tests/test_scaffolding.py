@@ -104,6 +104,15 @@ def test_unrenderable_file_falls_back_to_raw_copy(make_template):
     assert (target / "weird.txt").read_text() == "{{ unclosed"
 
 
+def test_binary_files_copied_silently(make_template, capsys):
+    png = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
+    tdir = make_template("demo", {"a.txt": "hi"})
+    (tdir / "logo.png").write_bytes(png)
+    target = scaffold_project("myapp", "demo")
+    assert (target / "logo.png").read_bytes() == png
+    assert "raw copy" not in capsys.readouterr().out
+
+
 def test_run_addons_skips_node_cmds_without_package_json(tmp_path):
     run_addons(tmp_path, ["npx sometool init", "echo ok > ran.txt"])
     assert not (tmp_path / "node_modules").exists()
