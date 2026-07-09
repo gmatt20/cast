@@ -75,13 +75,3 @@ BUILTIN_ADDONS: dict[str, dict] = {
         "detect_files": ["biome.json"],
     },
 }
-
-# Maps a sentinel file to the install command to run in the project root
-POST_INIT_HOOKS = [
-    ("package.json", ["npm", "install"]),
-    ("requirements.txt", ["pip", "install", "-r", "requirements.txt"]),
-    ("pyproject.toml", ["pip", "install", "-e", "."]),
-    ("go.mod", ["go", "mod", "tidy"]),
-    ("Cargo.toml", ["cargo", "build"]),
-    ("Gemfile", ["bundle", "install"]),
-]

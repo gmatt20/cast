@@ -57,13 +57,15 @@ def test_git_init_runs(make_template):
     assert (target / ".git").is_dir()
 
 
+def _fake_install_commands(project_dir, include_python=True):
+    return [["touch", "detected.txt"]]
+
+
 def test_post_init_override_replaces_detection(make_template, monkeypatch):
-    monkeypatch.setattr(
-        "cast.scaffolding.POST_INIT_HOOKS", [("sentinel.txt", ["touch", "detected.txt"])]
-    )
+    monkeypatch.setattr("cast.scaffolding.install_commands", _fake_install_commands)
     make_template(
         "demo",
-        {"sentinel.txt": "x"},
+        {"a.txt": "x"},
         manifest={"post_init": ["echo ran > marker.txt"]},
     )
     target = scaffold_project("myapp", "demo")
@@ -72,21 +74,28 @@ def test_post_init_override_replaces_detection(make_template, monkeypatch):
 
 
 def test_empty_post_init_skips_detection(make_template, monkeypatch):
-    monkeypatch.setattr(
-        "cast.scaffolding.POST_INIT_HOOKS", [("sentinel.txt", ["touch", "detected.txt"])]
-    )
-    make_template("demo", {"sentinel.txt": "x"}, manifest={"post_init": []})
+    monkeypatch.setattr("cast.scaffolding.install_commands", _fake_install_commands)
+    make_template("demo", {"a.txt": "x"}, manifest={"post_init": []})
     target = scaffold_project("myapp", "demo")
     assert not (target / "detected.txt").exists()
 
 
-def test_sentinel_detection_without_manifest(make_template, monkeypatch):
-    monkeypatch.setattr(
-        "cast.scaffolding.POST_INIT_HOOKS", [("sentinel.txt", ["touch", "detected.txt"])]
-    )
-    make_template("demo", {"sentinel.txt": "x"})
+def test_install_detection_without_manifest(make_template, monkeypatch):
+    monkeypatch.setattr("cast.scaffolding.install_commands", _fake_install_commands)
+    make_template("demo", {"a.txt": "x"})
     target = scaffold_project("myapp", "demo")
     assert (target / "detected.txt").exists()
+
+
+def test_missing_tool_is_skipped_not_fatal(make_template, monkeypatch):
+    monkeypatch.setattr(
+        "cast.scaffolding.install_commands",
+        lambda d, include_python=True: [["definitely-not-a-real-tool", "install"]],
+    )
+    make_template("demo", {"a.txt": "x"})
+    target = scaffold_project("myapp", "demo")
+    assert target is not None
+    assert (target / "a.txt").exists()
 
 
 def test_unrenderable_file_falls_back_to_raw_copy(make_template):
@@ -121,6 +130,17 @@ def test_detect_present_addons_from_config_files(tmp_path):
 def test_detect_present_addons_handles_bad_package_json(tmp_path):
     (tmp_path / "package.json").write_text("{not json")
     assert detect_present_addons(tmp_path) == set()
+
+
+def test_detect_present_addons_works_across_ecosystems(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "cast.scaffolding.BUILTIN_ADDONS",
+        {"celery": {"label": "Celery", "cmd": "true", "detect": ["celery"]}},
+    )
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "x"\ndependencies = ["celery>=5.0"]\n'
+    )
+    assert detect_present_addons(tmp_path) == {"celery"}
 
 
 def test_is_node_cmd_classification():

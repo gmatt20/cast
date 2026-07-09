@@ -1,7 +1,5 @@
-import json
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 from jinja2 import Template
@@ -9,14 +7,15 @@ from rich import box
 from rich.console import Console
 from rich.panel import Panel
 
-from .constants import BUILTIN_ADDONS, MANIFEST_FILE, POST_INIT_HOOKS, TEMPLATES_DIR
+from .constants import BUILTIN_ADDONS, MANIFEST_FILE, TEMPLATES_DIR
+from .inventory import has_python_manifest, install_commands, scan
 from .manifest import load_manifest
 from .templates import ensure_templates_dir
 
 console = Console()
 
 # Extensions that are copied verbatim instead of rendered through Jinja
-CONFIG_EXTENSIONS = {".json", ".mjs", ".ts", ".js", ".css"}
+CONFIG_EXTENSIONS = {".json", ".mjs", ".ts", ".tsx", ".js", ".jsx", ".css", ".svg"}
 
 
 def scaffold_project(
@@ -105,20 +104,11 @@ def _is_node_cmd(cmd: str) -> bool:
 def detect_present_addons(project_dir: Path) -> set[str]:
     """Built-in add-on keys already satisfied by a template or project.
 
-    Checks package.json dependencies and well-known config files, so
-    e.g. a Next.js template that ships Tailwind isn't offered Tailwind again.
+    Checks declared dependencies across every recognized ecosystem plus
+    well-known config files, so e.g. a Next.js template that ships
+    Tailwind isn't offered Tailwind again.
     """
-    deps: set[str] = set()
-    package_json = project_dir / "package.json"
-    if package_json.exists():
-        try:
-            data = json.loads(package_json.read_text(encoding="utf-8"))
-            for section in ("dependencies", "devDependencies"):
-                if isinstance(data.get(section), dict):
-                    deps.update(data[section])
-        except Exception:
-            pass
-
+    deps = scan(project_dir).deps
     present = set()
     for key, info in BUILTIN_ADDONS.items():
         if deps & set(info.get("detect", ())):
@@ -165,10 +155,22 @@ def run_addons(target_dir: Path, addon_cmds: list[str]):
             console.print(f"  [red]✗[/red] {cmd}")
 
 
-def _run_step(target_dir: Path, cmd: list[str]):
-    label = " ".join(cmd)
-    with console.status(f"[bold green]Running {label}...[/bold green]"):
-        result = subprocess.run(cmd, cwd=target_dir, capture_output=True, text=True)
+def _run_step(target_dir: Path, cmd: list[str] | str):
+    # manifest post_init commands are shell strings; detected installs are argv lists
+    use_shell = isinstance(cmd, str)
+    label = cmd if use_shell else " ".join(cmd)
+    try:
+        with console.status(f"[bold green]Running {label}...[/bold green]"):
+            result = subprocess.run(
+                cmd, cwd=target_dir, shell=use_shell, capture_output=True, text=True
+            )
+    except FileNotFoundError:
+        tool = label.split()[0]
+        console.print(
+            f"  [yellow]⚠ skipped[/yellow] {label} "
+            f"[dim]({tool} is not installed)[/dim]"
+        )
+        return
     if result.returncode == 0:
         console.print(f"  [green]✓[/green] {label}")
     else:
@@ -177,7 +179,8 @@ def _run_step(target_dir: Path, cmd: list[str]):
 
 def run_post_init(target_dir: Path, commands: list[str] | None = None):
     """Run git init, then the manifest's post_init commands if given,
-    otherwise any install commands detected via sentinel files.
+    otherwise the installs the project's own manifests call for
+    (lockfile-aware: a pnpm template gets pnpm, a uv project gets uv).
 
     An explicit empty list means the template opted out of installs.
     """
@@ -194,21 +197,17 @@ def run_post_init(target_dir: Path, commands: list[str] | None = None):
 
     if commands is not None:
         for cmd in commands:
-            _run_step(target_dir, cmd.split())
+            _run_step(target_dir, cmd)
         return
 
-    is_python = (target_dir / "requirements.txt").exists() or (
-        target_dir / "pyproject.toml"
-    ).exists()
+    SKIP_DIRS = {"node_modules", ".venv", ".git", "__pycache__", "dist", "build"}
+    subdirs = [d for d in target_dir.iterdir() if d.is_dir() and d.name not in SKIP_DIRS]
 
-    if is_python:
-        _run_step(target_dir, [sys.executable, "-m", "venv", ".venv"])
-        venv_bin = target_dir / ".venv" / ("Scripts" if sys.platform == "win32" else "bin")
-        venv_pip = str(venv_bin / "pip")
+    # If any subdir has its own Python project, skip root-level Python install
+    # to avoid misinterpreting monorepo config files as installable packages
+    subdirs_have_python = any(has_python_manifest(d) for d in subdirs)
 
-    for sentinel, cmd in POST_INIT_HOOKS:
-        if (target_dir / sentinel).exists():
-            # Redirect pip calls into the venv
-            if is_python and cmd[0] == "pip":
-                cmd = [venv_pip] + cmd[1:]
-            _run_step(target_dir, cmd)
+    for search_dir in [target_dir] + subdirs:
+        include_python = not (search_dir == target_dir and subdirs_have_python)
+        for cmd in install_commands(search_dir, include_python=include_python):
+            _run_step(search_dir, cmd)

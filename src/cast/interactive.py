@@ -5,7 +5,7 @@ from rich import box
 from rich.console import Console
 from rich.panel import Panel
 
-from .commands import add, list_templates, remove
+from .commands import add, remove
 from .config import load_config, save_config
 from .constants import BUILTIN_ADDONS, TEMPLATES_DIR
 from .editor import open_in_editor, pick_editor_interactive
@@ -113,15 +113,16 @@ def run_template_management():
                 console.print("[yellow]No templates to remove.[/yellow]")
                 pause()
             else:
-                template_to_remove = questionary.select(
-                    "Select template to remove:",
-                    choices=templates + [questionary.Choice("← Back", value=BACK)],
+                console.print("\n[bold]Select templates to remove[/bold]  [dim]SPACE=toggle   ENTER=confirm[/dim]\n")
+                to_remove = questionary.checkbox(
+                    "Remove:",
+                    choices=templates,
                     style=Q_STYLE,
                 ).ask()
-                if not template_to_remove or template_to_remove == BACK:
+                if not to_remove:
                     continue
-
-                remove(template_to_remove)
+                for t in to_remove:
+                    remove(t)
                 pause()
 
 

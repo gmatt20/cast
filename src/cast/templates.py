@@ -79,7 +79,13 @@ def clone_from_git(template_name: str, url: str):
         # Copy from the temporary directory and pastes it into destination
         try:
             with console.status("[bold green]Saving template...[/bold green]"):
-                shutil.copytree(clone_path, destination, ignore=IGNORE_PATTERNS)
+                shutil.copytree(
+                    clone_path,
+                    destination,
+                    ignore=IGNORE_PATTERNS,
+                    symlinks=False,
+                    ignore_dangling_symlinks=True,
+                )
         except Exception as e:
             if destination.exists():
                 shutil.rmtree(destination)

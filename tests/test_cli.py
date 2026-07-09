@@ -92,6 +92,22 @@ def test_info_json_reports_included_addons(make_template):
     assert json.loads(result.output)["included_addons"] == ["tailwind"]
 
 
+def test_info_json_reports_stack(make_template):
+    make_template(
+        "demo",
+        {
+            "package.json": '{"dependencies": {"next": "15.0.0"}}',
+            "pnpm-lock.yaml": "",
+        },
+        manifest={"post_init": []},
+    )
+    result = runner.invoke(app, ["info", "demo", "--json"])
+    stack = json.loads(result.output)["stack"]
+    assert stack["ecosystems"] == ["node"]
+    assert stack["package_managers"] == {"node": "pnpm"}
+    assert stack["dependencies"] == ["next"]
+
+
 def test_list_json(make_template):
     make_template("demo", {"a.txt": "x"}, manifest={"description": "A demo"})
     make_template("bare", {"a.txt": "x"})

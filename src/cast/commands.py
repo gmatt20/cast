@@ -10,6 +10,7 @@ from rich.table import Table
 from .config import load_config
 from .constants import BUILTIN_ADDONS, IGNORE_PATTERNS, TEMPLATES_DIR
 from .editor import open_in_editor
+from .inventory import scan
 from .manifest import load_manifest, prompt_variables
 from .scaffolding import detect_present_addons, run_addons, scaffold_project
 from .templates import ensure_templates_dir, get_templates, install_starters
@@ -116,10 +117,21 @@ def info(
 
     manifest = load_manifest(blueprint_dir)
     included = sorted(detect_present_addons(blueprint_dir))
+    inventory = scan(blueprint_dir)
+    stack = {
+        "ecosystems": sorted(inventory.ecosystems),
+        "package_managers": inventory.package_managers,
+        "dependencies": sorted(inventory.deps),
+    }
     if as_json:
         print(
             json.dumps(
-                {"name": template_name, **manifest, "included_addons": included},
+                {
+                    "name": template_name,
+                    **manifest,
+                    "included_addons": included,
+                    "stack": stack,
+                },
                 indent=2,
             )
         )
@@ -128,6 +140,12 @@ def info(
     console.print(f"\n[bold cyan]{template_name}[/bold cyan]")
     if manifest["description"]:
         console.print(f"  {manifest['description']}")
+    if inventory.ecosystems:
+        parts = [
+            f"{eco} ({inventory.package_managers[eco]})"
+            for eco in sorted(inventory.ecosystems)
+        ]
+        console.print(f"  [bold]Stack:[/bold] {', '.join(parts)}")
 
     if manifest["variables"]:
         table = Table(title="Variables", box=box.SIMPLE_HEAVY)
