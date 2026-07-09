@@ -66,6 +66,21 @@ def test_info_json_reports_included_addons(make_template):
     assert json.loads(result.output)["included_addons"] == ["tailwind"]
 
 
+def test_init_skips_addon_when_stack_does_not_fit(make_template):
+    # tailwind is a node add-on; this template has no node project anywhere
+    make_template("demo", {"main.py": "print('hi')"}, manifest={"post_init": []})
+    result = runner.invoke(app, ["init", "myapp", "demo", "--addons", "tailwind"])
+    assert result.exit_code == 0
+    assert "skipped" in result.output
+    assert "node" in result.output
+
+
+def test_list_json_infers_description_from_package_json(make_template):
+    make_template("demo", {"package.json": '{"description": "From pkg"}'})
+    result = runner.invoke(app, ["list", "--json"])
+    assert json.loads(result.output) == [{"name": "demo", "description": "From pkg"}]
+
+
 def test_info_json_reports_stack(make_template):
     make_template(
         "demo",

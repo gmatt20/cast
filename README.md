@@ -37,9 +37,9 @@ New here? Just run `cast` — on first run it offers to install two starter temp
 
 Templates live in `~/.project_templates`. Scaffolding copies your template byte-for-byte — what you saved is exactly what you get. `git init` runs automatically, and dependency installs are detected and run for you using the package manager the template was built with (`pnpm install`, `uv sync`, `cargo build`, …), in the project root and its subfolders — fullstack templates with a `frontend/` and `backend/` just work.
 
-## Template manifest (`cast.json`)
+## Optional: `cast.json` overrides
 
-Optionally drop a `cast.json` at the root of a template to customize scaffolding. Every field is optional, and templates without a manifest work exactly as described above. The manifest itself is never copied into generated projects.
+You never need a manifest. cast reads a template's description from its own `package.json`/`pyproject.toml`/`Cargo.toml`, detects installs from its lockfiles, and only offers add-ons that fit its stack. Drop a `cast.json` at the template root only to add things a repo can't say about itself — a recommendation, a docs link, a custom setup command. Every field is optional, and the file never ships into generated projects.
 
 ```jsonc
 {

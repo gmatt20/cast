@@ -1,7 +1,7 @@
 import json
 import sys
 
-from cast.inventory import install_commands, scan
+from cast.inventory import install_commands, project_description, scan
 
 
 def test_scan_package_json(tmp_path):
@@ -147,6 +147,16 @@ def test_venv_falls_back_to_own_interpreter(tmp_path, monkeypatch):
 def test_install_python_skipped_when_excluded(tmp_path):
     (tmp_path / "requirements.txt").write_text("flask\n")
     assert install_commands(tmp_path, include_python=False) == []
+
+
+def test_project_description_reads_metadata(tmp_path):
+    assert project_description(tmp_path) == ""
+    (tmp_path / "pyproject.toml").write_text('[project]\ndescription = "Py app"\n')
+    assert project_description(tmp_path) == "Py app"
+    (tmp_path / "package.json").write_text('{"description": "Node app"}')
+    assert project_description(tmp_path) == "Node app"  # package.json wins
+    (tmp_path / "package.json").write_text("{broken")
+    assert project_description(tmp_path) == "Py app"  # garbage falls through
 
 
 def _make_fullstack(tmp_path):

@@ -9,6 +9,7 @@ from .commands import add, remove
 from .config import load_config, save_config
 from .constants import BUILTIN_ADDONS, TEMPLATES_DIR
 from .editor import open_in_editor, pick_editor_interactive
+from .inventory import scan
 from .manifest import load_manifest
 from .scaffolding import detect_present_addons, run_addons, scaffold_project
 from .templates import clone_from_git, get_templates, install_starters
@@ -312,6 +313,14 @@ def run_create_project() -> tuple[str, Created | None]:
     )
     present = detect_present_addons(TEMPLATES_DIR / template_choice)
     builtins = {k: v for k, v in builtins.items() if k not in present}
+    # only offer add-ons that fit the template's stack (a python API
+    # template shouldn't list npm tools)
+    ecosystems = scan(TEMPLATES_DIR / template_choice, include_subdirs=True).ecosystems
+    builtins = {
+        k: v
+        for k, v in builtins.items()
+        if not v.get("ecosystem") or v["ecosystem"] in ecosystems
+    }
     if present:
         console.print(
             f"\n[dim]Already in this template: {', '.join(sorted(present))}[/dim]"

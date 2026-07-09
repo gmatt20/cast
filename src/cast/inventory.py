@@ -248,6 +248,44 @@ def scan(project_dir: Path, include_subdirs: bool = False) -> Inventory:
     return Inventory(ecosystems=ecosystems, deps=deps, package_managers=managers)
 
 
+def project_description(project_dir: Path) -> str:
+    """A template can describe itself — read the description straight from
+    its own project metadata when no manifest provides one."""
+    sources: list[tuple[str, Callable[[Path], object]]] = [
+        (
+            "package.json",
+            lambda p: json.loads(p.read_text(encoding="utf-8")).get("description"),
+        ),
+        (
+            "pyproject.toml",
+            lambda p: tomllib.loads(p.read_text(encoding="utf-8"))
+            .get("project", {})
+            .get("description"),
+        ),
+        (
+            "Cargo.toml",
+            lambda p: tomllib.loads(p.read_text(encoding="utf-8"))
+            .get("package", {})
+            .get("description"),
+        ),
+        (
+            "composer.json",
+            lambda p: json.loads(p.read_text(encoding="utf-8")).get("description"),
+        ),
+    ]
+    for filename, read in sources:
+        path = project_dir / filename
+        if not path.is_file():
+            continue
+        try:
+            description = read(path)
+        except Exception:
+            continue
+        if isinstance(description, str) and description.strip():
+            return description.strip()
+    return ""
+
+
 def has_python_manifest(project_dir: Path) -> bool:
     return any((project_dir / f).is_file() for f in _PYTHON_MANIFESTS)
 

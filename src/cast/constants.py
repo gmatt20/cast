@@ -24,6 +24,7 @@ IGNORE_PATTERNS = shutil.ignore_patterns(
 BUILTIN_ADDONS: dict[str, dict] = {
     "tailwind": {
         "label": "Tailwind CSS",
+        "ecosystem": "node",
         "cmd": "npm install tailwindcss @tailwindcss/cli",
         "detect": ["tailwindcss"],
         "detect_files": [
@@ -34,42 +35,49 @@ BUILTIN_ADDONS: dict[str, dict] = {
     },
     "supabase": {
         "label": "Supabase",
+        "ecosystem": "node",
         "cmd": "npm install @supabase/supabase-js @supabase/ssr && npx supabase init",
         "detect": ["supabase", "@supabase/supabase-js"],
         "detect_files": ["supabase/config.toml"],
     },
     "shadcn": {
         "label": "shadcn/ui",
+        "ecosystem": "node",
         "cmd": "npx shadcn@latest init",
         "detect": [],
         "detect_files": ["components.json"],
     },
     "prisma": {
         "label": "Prisma ORM",
+        "ecosystem": "node",
         "cmd": "npx prisma init",
         "detect": ["prisma", "@prisma/client"],
         "detect_files": ["prisma/schema.prisma"],
     },
     "drizzle": {
         "label": "Drizzle ORM",
+        "ecosystem": "node",
         "cmd": "npx drizzle-kit generate",
         "detect": ["drizzle-orm", "drizzle-kit"],
         "detect_files": ["drizzle.config.ts"],
     },
     "eslint": {
         "label": "ESLint",
+        "ecosystem": "node",
         "cmd": "npm init @eslint/config@latest",
         "detect": ["eslint"],
         "detect_files": ["eslint.config.js", "eslint.config.mjs", ".eslintrc.json"],
     },
     "husky": {
         "label": "Husky",
+        "ecosystem": "node",
         "cmd": "npx husky init",
         "detect": ["husky"],
         "detect_files": [".husky"],
     },
     "biome": {
         "label": "Biome",
+        "ecosystem": "node",
         "cmd": "npx @biomejs/biome init",
         "detect": ["@biomejs/biome"],
         "detect_files": ["biome.json"],

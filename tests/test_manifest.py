@@ -71,6 +71,14 @@ def test_empty_post_init_list_is_preserved(tmp_path):
     assert load_manifest(tmp_path)["post_init"] == []
 
 
+def test_description_falls_back_to_project_metadata(tmp_path):
+    (tmp_path / "package.json").write_text('{"description": "From the repo"}')
+    assert load_manifest(tmp_path)["description"] == "From the repo"
+    # an authored description always wins
+    write_manifest(tmp_path, json.dumps({"description": "Authored"}))
+    assert load_manifest(tmp_path)["description"] == "Authored"
+
+
 def test_unknown_fields_are_dropped(tmp_path):
     # e.g. manifests written for cast < 0.2 that still carry "variables"
     write_manifest(tmp_path, json.dumps({"variables": [{"name": "db"}]}))

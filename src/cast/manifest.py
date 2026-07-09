@@ -4,6 +4,7 @@ from pathlib import Path
 from rich.console import Console
 
 from .constants import MANIFEST_FILE
+from .inventory import project_description
 
 console = Console()
 
@@ -34,7 +35,10 @@ def load_manifest(template_dir: Path) -> dict:
     post_init = raw.get("post_init")
 
     return {
-        "description": str(raw.get("description") or ""),
+        # authored description wins; otherwise the template describes itself
+        # via its own package.json / pyproject.toml / Cargo.toml metadata
+        "description": str(raw.get("description") or "")
+        or project_description(template_dir),
         "recommended_addons": list(addons.get("recommended") or []),
         # None means "no filter" — distinct from an explicit empty list
         "supported_addons": list(supported) if isinstance(supported, list) else None,

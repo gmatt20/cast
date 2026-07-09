@@ -54,6 +54,7 @@ def init(
         available = {**BUILTIN_ADDONS, **load_config().get("custom_addons", {})}
         supported = manifest["supported_addons"]
         present = detect_present_addons(blueprint_dir)
+        ecosystems = scan(blueprint_dir, include_subdirs=True).ecosystems
         for key in [k.strip() for k in addons.split(",") if k.strip()]:
             if key not in available:
                 console.print(
@@ -71,6 +72,13 @@ def init(
                 console.print(
                     f"  [yellow]⚠ skipped[/yellow] [bold]{key}[/bold] "
                     "[dim](not supported by this template)[/dim]"
+                )
+                continue
+            eco = available[key].get("ecosystem")
+            if eco and eco not in ecosystems:
+                console.print(
+                    f"  [yellow]⚠ skipped[/yellow] [bold]{key}[/bold] "
+                    f"[dim](needs a {eco} project — none in this template)[/dim]"
                 )
                 continue
             addon_cmds.append(available[key]["cmd"])
