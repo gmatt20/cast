@@ -1,5 +1,10 @@
-# cast — outline
 
+https://github.com/user-attachments/assets/9dbb1b61-1e86-49e8-8639-d853d1112cef
+Uploading cast-demo.mp4…
+
+<img width="2816" height="1536" alt="cast" src="https://github.com/user-attachments/assets/718ae86d-72f2-4969-bfa2-8f0d8bd866ab" />
+
+# CAST
 Spin up projects in seconds. Save your own repos (local or from GitHub) as templates, scaffold new projects from them, layer on add-ons like Tailwind, Supabase, or Prisma, and land straight in your editor.
 
 ## Install
