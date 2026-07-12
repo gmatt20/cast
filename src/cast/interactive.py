@@ -4,6 +4,8 @@ import questionary
 from rich import box
 from rich.console import Console
 from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
 
 from .commands import add, remove
 from .config import load_config, save_config
@@ -20,13 +22,47 @@ console = Console()
 BACK = "__back__"
 
 
+_LOGO = """\
+        == ==
+     ===== =====
+  ===   == ==   ===
+==   ====   ====   ==
+==  ==         ==  ==
+==  ==         ==  ==
+==  ==         ==  ==
+==   ====   ====   ==
+  ===   == ==   ===
+     ===== =====
+        == =="""
+
+_WORDMARK = """\
+ ██████╗ █████╗ ███████╗████████╗
+██╔════╝██╔══██╗██╔════╝╚══██╔══╝
+██║     ███████║███████╗   ██║
+██║     ██╔══██║╚════██║   ██║
+╚██████╗██║  ██║███████║   ██║
+ ╚═════╝╚═╝  ╚═╝╚══════╝   ╚═╝"""
+
+
 def draw_header():
     console.clear()
     console.print()
-    console.rule(
-        f"[bold blue]cast[/bold blue] [dim]spin up projects in seconds · v{VERSION}[/dim]",
-        style="blue",
-    )
+    logo_lines = _LOGO.splitlines()
+    tagline = f"[dim]spin up projects in seconds · v{VERSION}[/dim]"
+    # logo beside the name when there's room; small terminals get the slim header
+    if console.width >= 70 and console.height >= len(logo_lines) + 14:
+        grid = Table.grid(padding=(0, 4))
+        grid.add_column()
+        grid.add_column(vertical="middle")
+        grid.add_row(
+            Text(_LOGO, style="blue"),
+            Text.from_markup(f"[bold blue]{_WORDMARK}[/bold blue]\n\n{tagline}"),
+        )
+        console.print(grid)
+        console.print()
+        console.rule(style="blue")
+    else:
+        console.rule(f"[bold blue]cast[/bold blue] {tagline}", style="blue")
     console.print()
 
 
@@ -118,7 +154,9 @@ def run_template_management():
                 console.print("[yellow]No templates to remove.[/yellow]")
                 pause()
             else:
-                console.print("\n[bold]Select templates to remove[/bold]  [dim]SPACE=toggle   ENTER=confirm[/dim]\n")
+                console.print(
+                    "\n[bold]Select templates to remove[/bold]  [dim]SPACE=toggle   ENTER=confirm[/dim]\n"
+                )
                 to_remove = questionary.checkbox(
                     "Remove:",
                     choices=templates,
@@ -144,7 +182,9 @@ def _manage_custom_addons(config: dict):
             choices.append(questionary.Choice("  Remove custom add-on", value="remove"))
         choices.append(questionary.Choice("← Back", value=BACK))
 
-        action = questionary.select("Custom Add-ons", choices=choices, style=Q_STYLE).ask()
+        action = questionary.select(
+            "Custom Add-ons", choices=choices, style=Q_STYLE
+        ).ask()
 
         if not action or action == BACK:
             break
@@ -359,11 +399,14 @@ def run_create_project() -> tuple[str, Created | None]:
             "[dim]SPACE[/dim] [bold white]=toggle[/bold white]   "
             "[dim]ENTER[/dim] [bold white]=confirm[/bold white]\n"
         )
-        selected_cmds = questionary.checkbox(
-            "Add-ons:",
-            choices=all_addon_choices,
-            style=Q_STYLE,
-        ).ask() or []
+        selected_cmds = (
+            questionary.checkbox(
+                "Add-ons:",
+                choices=all_addon_choices,
+                style=Q_STYLE,
+            ).ask()
+            or []
+        )
         console.print()
 
     if scaffold_project(name, template_choice, manifest) is None:
